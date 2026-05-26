@@ -1,5 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Leaf, Droplet, ShieldCheck, MapPin, Phone, Mail, ChevronRight, Menu, X, Sun, MessageSquare, Send, Bot, X as CloseIcon, Loader2 } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Leaf, Droplet, ShieldCheck, MapPin, Phone, Mail, ChevronRight, Menu, X, Sun, Send, X as CloseIcon, Mic, Maximize2, Minimize2 } from 'lucide-react';
+import { marked } from 'marked';
+import Chart from 'chart.js/auto';
+
+// Configurar marked
+marked.use({ gfm: true, breaks: true });
 
 // --- Custom Hooks for Animations ---
 const useElementOnScreen = (options) => {
@@ -37,164 +42,767 @@ const FadeInSection = ({ children, delay = 'delay-0', className = '' }) => {
   );
 };
 
-// --- Componente del Chatbot ---
-const Chatbot = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      role: 'assistant',
-      content: '¡Hola! Soy el asistente virtual de Citrolim. ¿En qué te puedo ayudar hoy? Puedo responder dudas sobre exportación, cultivo de cítricos o nuestra plataforma Círculo Verde.'
-    }
-  ]);
-  const [inputValue, setInputValue] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const messagesEndRef = useRef(null);
+// ── SVG íconos inline ────────────────────────────────────────────────────────
+const SVG_SPEAKER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 001.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06zM18.584 5.106a.75.75 0 011.06 0c3.808 3.807 3.808 9.98 0 13.788a.75.75 0 11-1.06-1.06 8.25 8.25 0 000-11.668.75.75 0 010-1.06z"/><path d="M15.932 7.757a.75.75 0 011.061 0 6 6 0 010 8.486.75.75 0 01-1.06-1.061 4.5 4.5 0 000-6.364.75.75 0 010-1.061z"/></svg>`;
+const SVG_STOP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><path fill-rule="evenodd" d="M4.5 7.5a3 3 0 013-3h9a3 3 0 013 3v9a3 3 0 01-3 3h-9a3 3 0 01-3-3v-9z" clip-rule="evenodd"/></svg>`;
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+// ── Estilos CSS (portados de magenta-mass) ───────────────────────────────────
+const CHATBOT_CSS = `
+  #cbot-wrap[data-theme="dark"] {
+    --bg-header:#1e293b; --bg-chat:#020617; --bg-input-area:#0f172a; --bg-input:#1e293b;
+    --bg-bubble-bot:#1e293b; --bg-bubble-user:#059669;
+    --bg-kpi:#0f172a; --bg-chart:#0f172a; --bg-cert:#1e293b;
+    --text-title:#f8fafc; --text-msg:#e2e8f0; --text-status:#34d399; --text-time:#475569;
+    --border-box:rgba(16,185,129,.22); --border-div:rgba(100,116,139,.3);
+    --avatar-bg:rgba(16,185,129,.18); --avatar-border:rgba(16,185,129,.3);
+    --accent:#10b981; --accent-hover:#34d399; --accent-on:#0f172a;
+    --input-border:rgba(100,116,139,.4); --input-ph:#475569;
+    --mic-bg:#1e293b; --mic-color:#64748b; --mic-border:rgba(100,116,139,.4);
+    --tab-active-bg:rgba(16,185,129,.18); --tab-active-text:#34d399; --tab-idle:#64748b;
+    --dot-bg:radial-gradient(circle at 1px 1px,rgba(255,255,255,.025) 1px,transparent 0);
+    --shadow-box:0 30px 60px rgba(0,0,0,.65);
+    --error-bg:rgba(127,29,29,.35); --error-border:rgba(239,68,68,.3); --error-text:#fca5a5;
+    --scrollbar:#334155; --chart-text:#94a3b8; --chart-grid:rgba(255,255,255,.05);
+    --md-code-bg:rgba(16,185,129,.14); --md-pre-bg:rgba(0,0,0,.35);
+    --md-pre-text:#e2e8f0; --md-th-bg:rgba(16,185,129,.12); --md-table-border:rgba(100,116,139,.3);
+  }
+  #cbot-wrap[data-theme="light"] {
+    --bg-header:#ffffff; --bg-chat:#f8fafc; --bg-input-area:#f1f5f9; --bg-input:#ffffff;
+    --bg-bubble-bot:#ffffff; --bg-bubble-user:#059669;
+    --bg-kpi:#ffffff; --bg-chart:#ffffff; --bg-cert:#f1f5f9;
+    --text-title:#0f172a; --text-msg:#1e293b; --text-status:#059669; --text-time:#94a3b8;
+    --border-box:rgba(16,185,129,.3); --border-div:rgba(148,163,184,.45);
+    --avatar-bg:rgba(16,185,129,.12); --avatar-border:rgba(16,185,129,.35);
+    --accent:#10b981; --accent-hover:#059669; --accent-on:#ffffff;
+    --input-border:rgba(148,163,184,.6); --input-ph:#94a3b8;
+    --mic-bg:#ffffff; --mic-color:#64748b; --mic-border:rgba(148,163,184,.6);
+    --tab-active-bg:rgba(16,185,129,.12); --tab-active-text:#059669; --tab-idle:#94a3b8;
+    --dot-bg:radial-gradient(circle at 1px 1px,rgba(16,185,129,.06) 1px,transparent 0);
+    --shadow-box:0 30px 60px rgba(0,0,0,.1);
+    --error-bg:rgba(254,242,242,.9); --error-border:rgba(239,68,68,.4); --error-text:#b91c1c;
+    --scrollbar:#cbd5e1; --chart-text:#475569; --chart-grid:rgba(0,0,0,.06);
+    --md-code-bg:rgba(16,185,129,.1); --md-pre-bg:rgba(0,0,0,.05);
+    --md-pre-text:#1e293b; --md-th-bg:rgba(16,185,129,.08); --md-table-border:rgba(148,163,184,.4);
+  }
+  /* ─ Burbujas ─ */
+  .cbot-bubble-bot  { background-color:var(--bg-bubble-bot); color:var(--text-msg); border:1px solid var(--border-div); }
+  .cbot-bubble-user { background-color:var(--bg-bubble-user); color:#fff; }
+  .cbot-bubble-err  { background-color:var(--error-bg); border:1px solid var(--error-border); color:var(--error-text); }
+  .cbot-footer      { border-top:1px solid var(--border-div); }
+  /* ─ TTS btn ─ */
+  .cbot-tts { display:flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:9999px;border:1px solid var(--border-div);background:transparent;color:var(--text-time);cursor:pointer;transition:all .15s;flex-shrink:0; }
+  .cbot-tts:hover { border-color:var(--accent);color:var(--accent); }
+  .cbot-tts.speaking { border-color:var(--accent);color:var(--accent);animation:cbot-tts-pulse 1.5s ease-in-out infinite; }
+  @keyframes cbot-tts-pulse{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.4)}50%{box-shadow:0 0 0 6px rgba(16,185,129,0)}}
+  /* ─ Mic btn ─ */
+  .cbot-mic { width:2.5rem;height:2.5rem;border-radius:9999px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1.5px solid var(--mic-border);background-color:var(--mic-bg);color:var(--mic-color);cursor:pointer;transition:all .15s; }
+  .cbot-mic:hover { border-color:var(--accent);color:var(--accent); }
+  .cbot-mic.recording { background-color:#ef4444;border-color:#ef4444;color:#fff;animation:cbot-mic-pulse 1.2s ease-in-out infinite; }
+  @keyframes cbot-mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}50%{box-shadow:0 0 0 10px rgba(239,68,68,0)}}
+  /* ─ Send btn ─ */
+  .cbot-send { width:2.5rem;height:2.5rem;border-radius:9999px;background-color:var(--accent);color:var(--accent-on);display:flex;align-items:center;justify-content:center;flex-shrink:0;border:none;cursor:pointer;transition:all .15s; }
+  .cbot-send:hover { background-color:var(--accent-hover); }
+  .cbot-send:active { transform:scale(.92); }
+  .cbot-send:disabled { opacity:.38;cursor:not-allowed;transform:none; }
+  /* ─ Tabs ─ */
+  .cbot-tab { transition:all .15s;color:var(--tab-idle);background:transparent;cursor:pointer;border:none;font-size:.75rem;font-weight:600; }
+  .cbot-tab.active { background-color:var(--tab-active-bg);color:var(--tab-active-text); }
+  .cbot-tab:not(.active):hover { color:var(--accent); }
+  /* ─ Theme btn ─ */
+  .cbot-theme-btn { width:2rem;height:2rem;border-radius:9999px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-box);cursor:pointer;font-size:.9rem;transition:all .15s;background:transparent;flex-shrink:0; }
+  .cbot-theme-btn:hover { background-color:rgba(16,185,129,.12);transform:rotate(20deg); }
+  /* ─ Fullscreen btn ─ */
+  .cbot-fs-btn { width:2rem;height:2rem;border-radius:9999px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-box);cursor:pointer;font-size:.85rem;transition:all .15s;background:transparent;flex-shrink:0;color:var(--text-time); }
+  .cbot-fs-btn:hover { background-color:rgba(16,185,129,.12);color:var(--accent); }
+  /* ─ Input ─ */
+  .cbot-input { background-color:var(--bg-input);color:var(--text-title);border:1.5px solid var(--input-border);outline:none;transition:border-color .15s,box-shadow .15s; }
+  .cbot-input::placeholder { color:var(--input-ph); }
+  .cbot-input:focus { border-color:var(--accent);box-shadow:0 0 0 3px rgba(16,185,129,.18); }
+  /* ─ KPI / chart / cert cards ─ */
+  .cbot-kpi  { background-color:var(--bg-kpi);  border:1px solid var(--border-div); }
+  .cbot-chart-card { background-color:var(--bg-chart); border:1px solid var(--border-div); }
+  .cbot-cert { background-color:var(--bg-cert);  border:1px solid var(--border-div); }
+  /* ─ Markdown ─ */
+  .cbot-md p { margin:0 0 .45rem; }
+  .cbot-md p:last-child { margin-bottom:0; }
+  .cbot-md h1,.cbot-md h2 { font-size:.87rem;font-weight:700;color:var(--accent);margin:.65rem 0 .3rem;padding-bottom:.25rem;border-bottom:1px solid var(--border-div); }
+  .cbot-md h3,.cbot-md h4 { font-size:.82rem;font-weight:700;color:var(--text-title);margin:.5rem 0 .2rem; }
+  .cbot-md ul,.cbot-md ol { padding-left:1.35rem;margin:.3rem 0 .45rem; }
+  .cbot-md ul { list-style-type:disc; }
+  .cbot-md ol { list-style-type:decimal; }
+  .cbot-md li { margin:.22rem 0;line-height:1.58; }
+  .cbot-md strong { font-weight:700;color:var(--text-title); }
+  .cbot-md em { font-style:italic;opacity:.9; }
+  .cbot-md code { font-family:monospace;font-size:.78em;background:var(--md-code-bg);color:var(--accent);padding:.08em .4em;border-radius:.3rem; }
+  .cbot-md pre { background:var(--md-pre-bg);border-radius:.65rem;padding:.75rem .9rem;overflow-x:auto;margin:.45rem 0;border:1px solid var(--border-div); }
+  .cbot-md pre code { background:none;color:var(--md-pre-text);padding:0; }
+  .cbot-md blockquote { border-left:3px solid var(--accent);padding:.1rem 0 .1rem .75rem;margin:.45rem 0;color:var(--text-time);font-style:italic; }
+  .cbot-md table { width:100%;border-collapse:collapse;font-size:.78em;margin:.5rem 0; }
+  .cbot-md th,.cbot-md td { border:1px solid var(--md-table-border);padding:.3rem .55rem;text-align:left; }
+  .cbot-md th { background:var(--md-th-bg);font-weight:700;color:var(--text-title); }
+  .cbot-md hr { border:none;border-top:1px solid var(--border-div);margin:.6rem 0; }
+  /* ─ Scrollbars ─ */
+  .cbot-scroll::-webkit-scrollbar { width:4px; }
+  .cbot-scroll::-webkit-scrollbar-track { background:transparent; }
+  .cbot-scroll::-webkit-scrollbar-thumb { background:var(--scrollbar);border-radius:9999px; }
+  /* ─ Avatar ─ */
+  .cbot-avatar { background-color:var(--avatar-bg);border:1px solid var(--avatar-border); }
+`;
+
+// ── Componente del Chatbot ────────────────────────────────────────────────────
+const Chatbot = () => {
+  const [isOpen,       setIsOpen]       = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isDark,       setIsDark]       = useState(true);
+  const [activePanel,  setActivePanel]  = useState('chat');
+  const [messages,     setMessages]     = useState([{
+    role: 'assistant',
+    content: '¡Hola! Soy el asistente de **Citrolim**. Puedo ayudarte con:\n- Exportaciones y comercio exterior\n- Trazabilidad y procesos agroindustriales\n- Certificaciones y cumplimiento B2B\n\nTambién puedes ver el 📊 **Dashboard** con nuestros indicadores de exportación.'
+  }]);
+  const [inputValue,   setInputValue]   = useState('');
+  const [isLoading,    setIsLoading]    = useState(false);
+  const [statusText,   setStatusText]   = useState('En línea');
+  const [isRecording,  setIsRecording]  = useState(false);
+  const [chartsReady,  setChartsReady]  = useState(false);
+
+  const messagesEndRef  = useRef(null);
+  const recognitionRef  = useRef(null);
+  const textareaRef     = useRef(null);
+  const activeTtsBtnRef = useRef(null);
+  const chartInstances  = useRef({ trend: null, dest: null, quality: null });
+  const canvasTrend     = useRef(null);
+  const canvasDest      = useRef(null);
+  const canvasQuality   = useRef(null);
+
+  // Scroll al fondo
+  const scrollBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  useEffect(() => { scrollBottom(); }, [messages, isOpen]);
+
+  // Guardar/recuperar tema
+  useEffect(() => {
+    try { const t = localStorage.getItem('cbot-theme'); if (t === 'light') setIsDark(false); } catch (_) {}
+  }, []);
+
+  // Actualizar tema en charts al cambiar
+  useEffect(() => { updateChartsTheme(); }, [isDark]);
+
+  // ── Speech Recognition ───────────────────────────────────────────────────
+  // Chrome/Edge/Opera/Brave: webkitSpeechRecognition  |  Safari: webkitSpeechRecognition
+  // Firefox: sin soporte → mic deshabilitado con tooltip
+  //
+  // IMPORTANTE — por qué falla en Brave/Opera/Chrome:
+  //   - Brave Shields bloquea la llamada a los servidores de Google → error "network"
+  //   - Chrome/Opera en HTTP (no localhost) también bloquean → error "network"
+  //   - Solución Brave: clic en 🦁 → desactivar Shields para este sitio
+  //   - Solución Chrome/Opera: acceder vía HTTPS o localhost
+  const [micSupported, setMicSupported] = useState(false);
+  const micSrcRef = useRef(null); // guarda el constructor para recrear instancias
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, isOpen]);
+    if (typeof window === 'undefined') return;
+    const SRC = (/** @type {any} */ (window)).SpeechRecognition
+             || (/** @type {any} */ (window)).webkitSpeechRecognition;
+    if (!SRC) return;
+    micSrcRef.current = SRC;
+    setMicSupported(true);
+    recognitionRef.current = buildRec(SRC);
+    return () => { try { recognitionRef.current?.abort(); } catch (_) {} };
+  }, []);
 
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!inputValue.trim() || isLoading) return;
+  // Construye (o reconstruye) la instancia de reconocimiento.
+  // Algunos browsers (Safari, Brave) exigen una instancia nueva por sesión.
+  const buildRec = (SRC) => {
+    let networkRetry = 0; // un solo reintento silencioso antes de mostrar error
 
-    const userMessage = inputValue.trim();
-    setInputValue('');
-    setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
-    setIsLoading(true);
+    const rec = new SRC();
+    rec.lang = 'es-MX'; rec.continuous = false; rec.interimResults = true;
 
-    try {
-      const apiKey = ""; // API Key proveída por el entorno
-      const systemInstruction = `Eres un asistente virtual experto en agronomía para la empresa "Citrolim", ubicada en Tierra Caliente, Michoacán (México). 
-      Citrolim se especializa en la exportación mayorista de cítricos (Limón Persa, Mexicano), aceites esenciales y jugos concentrados. 
-      Ayudas a productores locales a cumplir con normas internacionales (LMR, inocuidad) y los invitas a unirse al programa "Círculo Verde" para digitalizar sus parcelas y asegurar exportaciones sin rechazos. 
-      Responde de manera profesional, amable, y concisa.`;
+    rec.onresult = (e) => {
+      networkRetry = 0;
+      const t = Array.from(e.results).map(r => r[0].transcript).join('');
+      setInputValue(t);
+    };
 
-      // Preparamos el historial para Gemini
-      const contents = messages.map(msg => ({
-        role: msg.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: msg.content }]
-      }));
-      contents.push({ role: 'user', parts: [{ text: userMessage }] });
+    rec.onend = () => {
+      setIsRecording(false);
+      setStatusText('En línea');
+      // Recrear instancia para el siguiente uso (evita errores de estado interno)
+      if (micSrcRef.current) recognitionRef.current = buildRec(micSrcRef.current);
+    };
 
-      const payload = {
-        contents: contents,
-        systemInstruction: { parts: [{ text: systemInstruction }] }
-      };
+    rec.onerror = (e) => {
+      setIsRecording(false);
+      setStatusText('En línea');
 
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      if (e.error === 'aborted') return; // cancelación normal, no mostrar nada
 
-      if (!response.ok) throw new Error('Error al conectar con el asistente.');
+      if (e.error === 'network') {
+        // Un reintento silencioso antes de mostrar el error
+        if (networkRetry === 0) { networkRetry++; return; }
 
-      const data = await response.json();
-      const botReply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        // Diagnosticar causa probable según el contexto del navegador
+        const win  = /** @type {any} */ (window);
+        const nav  = /** @type {any} */ (navigator);
+        const isBrave   = typeof nav.brave !== 'undefined';
+        const isSecure  = window.isSecureContext;
+        const isLocalHost = ['localhost','127.0.0.1'].includes(window.location.hostname);
 
-      if (botReply) {
-        setMessages(prev => [...prev, { role: 'assistant', content: botReply }]);
-      } else {
-        throw new Error('Respuesta vacía');
+        let msg;
+        if (isBrave) {
+          msg = '🦁 Brave bloquea el micrófono por defecto.\n'
+              + 'Solución: haz clic en el icono del León (🦁) en la barra de dirección → desactiva "Shields" para este sitio y recarga.';
+        } else if (!isSecure && !isLocalHost) {
+          msg = '🔒 El reconocimiento de voz requiere HTTPS.\n'
+              + 'Accede al sitio con una URL segura (https://) o usa Chrome/Edge en localhost para desarrollo.';
+        } else {
+          msg = '🌐 Error de red al procesar la voz.\n'
+              + 'Verifica tu conexión a internet. Si usas Opera o una VPN, intenta desactivarla temporalmente.';
+        }
+        addMsg({ role: 'error', content: msg });
+        networkRetry = 0;
+        return;
       }
 
-    } catch (error) {
-      console.error(error);
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Lo siento, en este momento tengo problemas de conexión. Por favor, intenta de nuevo más tarde o contacta soporte.' }]);
-    } finally {
-      setIsLoading(false);
+      const MSGS = {
+        'not-allowed':        '🔐 Permiso de micrófono denegado.\nHaz clic en el candado 🔒 de la barra de dirección → Permisos de micrófono → Permitir.',
+        'no-speech':          '🎤 No se detectó voz. Habla más cerca del micrófono e intenta de nuevo.',
+        'audio-capture':      '🎙 No se encontró micrófono. Verifica que esté conectado y no lo use otra app.',
+        'service-not-allowed':'⚠️ Servicio de voz no disponible en este contexto (requiere HTTPS).',
+      };
+      addMsg({ role: 'error', content: MSGS[e.error] ?? `Error de micrófono: ${e.error}` });
+    };
+
+    return rec;
+  };
+
+  // Inicializar charts cuando se muestra el panel dashboard.
+  // Usamos doble rAF: el primero espera el commit del DOM, el segundo espera el paint.
+  // Así los <canvas> ya tienen dimensiones reales cuando Chart.js los mide.
+  useEffect(() => {
+    if (activePanel !== 'dashboard' || !isOpen) return;
+    let raf1, raf2;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        initCharts();
+        setChartsReady(true);
+      });
+    });
+    return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); };
+  }, [activePanel, isOpen]);
+
+  // ── Helpers TTS ─────────────────────────────────────────────────────────
+  const hasTTS = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  // Mejor voz española con fallbacks (Chrome carga async, Safari es síncrono)
+  const getBestVoice = () => {
+    const vs = window.speechSynthesis.getVoices();
+    return vs.find(v => v.lang === 'es-MX')
+        || vs.find(v => v.lang === 'es-419')
+        || vs.find(v => v.lang.startsWith('es-'))
+        || vs.find(v => v.lang.startsWith('es'))
+        || null;
+  };
+
+  const resetTtsBtn = (btn) => {
+    btn.classList.remove('speaking');
+    btn.innerHTML = SVG_SPEAKER;
+    btn.title = 'Escuchar respuesta';
+  };
+
+  const speakText = (plain, btn) => {
+    if (!hasTTS) return;
+    // Toggle: mismo botón = detener
+    if (activeTtsBtnRef.current === btn) { window.speechSynthesis.cancel(); return; }
+    // Parar anterior
+    if (activeTtsBtnRef.current) { window.speechSynthesis.cancel(); resetTtsBtn(activeTtsBtnRef.current); }
+    // Chrome/Edge necesitan cancel() antes de speak() para evitar cola fantasma
+    window.speechSynthesis.cancel();
+
+    const utt = new SpeechSynthesisUtterance(plain);
+    utt.lang = 'es-MX'; utt.rate = 0.92; utt.pitch = 1.05;
+    const voice = getBestVoice();
+    if (voice) utt.voice = voice;
+
+    activeTtsBtnRef.current = btn;
+    btn.classList.add('speaking'); btn.innerHTML = SVG_STOP; btn.title = 'Detener audio';
+
+    // iOS Safari: la síntesis se pausa sola tras ~15 s → latido cada 10 s
+    let iosTimer = null;
+    if (typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent)) {
+      iosTimer = setInterval(() => {
+        if (window.speechSynthesis.speaking) { window.speechSynthesis.pause(); window.speechSynthesis.resume(); }
+        else clearInterval(iosTimer);
+      }, 10000);
+    }
+
+    const done = () => {
+      clearInterval(iosTimer);
+      if (activeTtsBtnRef.current === btn) { resetTtsBtn(btn); activeTtsBtnRef.current = null; }
+    };
+    utt.onend = done;
+    utt.onerror = (e) => {
+      // 'interrupted' y 'canceled' son normales al parar manualmente
+      if (e.error !== 'interrupted' && e.error !== 'canceled') console.warn('TTS:', e.error);
+      done();
+    };
+    window.speechSynthesis.speak(utt);
+  };
+
+  // Handler TTS: resuelve race condition de carga de voces en Chrome/Firefox/Safari
+  // Recibe el texto, devuelve el handler onClick (btn se obtiene de e.currentTarget)
+  const attachTtsClick = (plain) => (e) => {
+    if (!hasTTS) return;
+    const btn = e.currentTarget;
+    const voices = window.speechSynthesis.getVoices();
+    if (voices.length > 0) {
+      speakText(plain, btn);
+    } else {
+      // Chrome carga voces async; Firefox/algunos mobile nunca disparan voiceschanged
+      let done = false;
+      const trySpeak = () => { if (!done) { done = true; speakText(plain, btn); } };
+      window.speechSynthesis.addEventListener('voiceschanged', trySpeak, { once: true });
+      setTimeout(trySpeak, 800);
     }
   };
 
+  // ── Helpers Charts ───────────────────────────────────────────────────────
+  const gc = () => ({
+    text: isDark ? '#94a3b8' : '#475569',
+    grid: isDark ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)'
+  });
+
+  const initCharts = () => {
+    const c = gc();
+    if (!canvasTrend.current || !canvasDest.current || !canvasQuality.current) return;
+
+    // destruir anteriores si existen
+    chartInstances.current.trend?.destroy();
+    chartInstances.current.dest?.destroy();
+    chartInstances.current.quality?.destroy();
+
+    // Tendencia estimada — valores marcados como proyección simulada
+    chartInstances.current.trend = new Chart(canvasTrend.current, {
+      type: 'bar',
+      data: {
+        labels: ['2020','2021','2022','2023','2024','2025*'],
+        datasets: [{ label:'Ton', data:[12000,15500,18000,21000,24800,28400],
+          backgroundColor:['rgba(16,185,129,.4)','rgba(16,185,129,.5)','rgba(16,185,129,.6)','rgba(16,185,129,.7)','rgba(16,185,129,.85)','rgba(16,185,129,1)'],
+          borderColor:'#10b981', borderWidth:1.5, borderRadius:5 }]
+      },
+      options: { responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false},
+          tooltip:{ callbacks:{ footer:() => ['*2025: proyección simulada para demo HackaTec'] } } },
+        scales: { x:{ticks:{color:c.text,font:{size:9}},grid:{color:c.grid}},
+                  y:{ticks:{color:c.text,font:{size:9},callback:(v)=>Number(v)/1000+'k'},grid:{color:c.grid}} } }
+    });
+
+    // Destinos — 5 categorías limpias (Japón absorbido en Asia-Pac, Alemania en UE)
+    // Distribución visual marcada como simulada para demo
+    chartInstances.current.dest = new Chart(canvasDest.current, {
+      type: 'doughnut',
+      data: {
+        labels: ['EUA','Canadá','Unión Europea','Asia-Pacífico','Otros'],
+        datasets: [{ data:[70,15,8,5,2],
+          backgroundColor:['#10b981','#3b82f6','#f59e0b','#06b6d4','#64748b'],
+          borderWidth:0, hoverOffset:6 }]
+      },
+      options: { responsive:true, maintainAspectRatio:false, cutout:'62%',
+        plugins:{ legend:{ position:'right', labels:{color:c.text,font:{size:9},boxWidth:10,padding:6} },
+          tooltip:{ callbacks:{ footer:() => ['Distribución simulada — demo HackaTec'] } } } }
+    });
+
+    // Indicadores documentales (renombrado "Satisfacción B2B" → "Confianza documental")
+    chartInstances.current.quality = new Chart(canvasQuality.current, {
+      type: 'bar',
+      data: {
+        labels: ['Pureza producto','Cumplimiento reg.','Eficiencia logística','Confianza documental','Trazabilidad digital'],
+        datasets: [{ label:'%', data:[99.2,100,96.8,98.1,100], borderRadius:4,
+          backgroundColor:['rgba(16,185,129,.75)','rgba(16,185,129,1)','rgba(59,130,246,.75)','rgba(16,185,129,.75)','rgba(16,185,129,1)'] }]
+      },
+      options: { indexAxis:'y', responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{display:false}},
+        scales: { x:{min:90,max:101,ticks:{color:c.text,font:{size:9},callback:(v)=>v+'%'},grid:{color:c.grid}},
+                  y:{ticks:{color:c.text,font:{size:9}},grid:{display:false}} } }
+    });
+  };
+
+  const updateChartsTheme = () => {
+    if (!chartsReady) return;
+    const c = gc();
+    [chartInstances.current.trend, chartInstances.current.dest, chartInstances.current.quality].forEach(ch => {
+      if (!ch) return;
+      const sc = ch.options.scales ?? {};
+      for (const ax of Object.values(sc)) {
+        if (ax.ticks) ax.ticks.color = c.text;
+        if (ax.grid)  ax.grid.color  = c.grid;
+      }
+      if (ch.options.plugins?.legend?.labels) ch.options.plugins.legend.labels.color = c.text;
+      ch.update();
+    });
+  };
+
+  // ── Mensajes helpers ─────────────────────────────────────────────────────
+  const addMsg = (msg) => setMessages(prev => [...prev, msg]);
+
+  // ── Toggle micrófono ─────────────────────────────────────────────────────
+  const toggleRecording = () => {
+    if (!micSupported || isLoading) return;
+    const rec = recognitionRef.current;
+    if (!rec) return;
+
+    if (isRecording) {
+      try { rec.stop(); } catch (_) {}
+      return;
+    }
+
+    // Si la instancia anterior quedó en estado inconsistente, creamos una nueva
+    try {
+      rec.start();
+      setIsRecording(true);
+      setStatusText('Escuchando…');
+    } catch (err) {
+      // InvalidStateError = ya está corriendo → parar y reiniciar
+      if (err instanceof DOMException && err.name === 'InvalidStateError') {
+        try { rec.abort(); } catch (_) {}
+        if (micSrcRef.current) {
+          const fresh = buildRec(micSrcRef.current);
+          recognitionRef.current = fresh;
+          try { fresh.start(); setIsRecording(true); setStatusText('Escuchando…'); } catch (_) {}
+        }
+      } else {
+        console.warn('mic start error:', err);
+      }
+    }
+  };
+
+  // ── Enviar mensaje ───────────────────────────────────────────────────────
+  const handleSend = async () => {
+    const msg = inputValue.trim();
+    if (!msg || isLoading) return;
+    if (isRecording) recognitionRef.current?.stop();
+    setInputValue('');
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    addMsg({ role: 'user', content: msg });
+    setIsLoading(true);
+    setStatusText('escribiendo…');
+    try {
+      const res  = await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ message: msg }) });
+      if (!res.ok) { const e = await res.json().catch(()=>({})); addMsg({ role:'error', content: e?.error ?? `Error (${res.status})` }); return; }
+      const data = await res.json();
+      if (data?.error) { addMsg({ role:'error', content: data.error }); return; }
+      addMsg({ role:'assistant', content: data?.answer ?? '(Sin respuesta)' });
+    } catch (_) {
+      addMsg({ role:'error', content:'No se pudo conectar con el servidor.' });
+    } finally {
+      setIsLoading(false);
+      setStatusText('En línea');
+      textareaRef.current?.focus();
+    }
+  };
+
+  // ── Resize textarea ───────────────────────────────────────────────────────
+  const resizeTextarea = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 144) + 'px';
+  };
+
+  // ── Toggle tema ───────────────────────────────────────────────────────────
+  const toggleTheme = () => {
+    setIsDark(d => {
+      const next = !d;
+      try { localStorage.setItem('cbot-theme', next ? 'dark' : 'light'); } catch (_) {}
+      return next;
+    });
+  };
+
+  // ── Toggle fullscreen ────────────────────────────────────────────────────
+  const toggleFullscreen = () => setIsFullscreen(f => !f);
+
+  // ── Cerrar chat ───────────────────────────────────────────────────────────
+  const closeChat = () => { setIsOpen(false); setIsFullscreen(false); };
+
+  // ── Estilos dinámicos de la ventana ──────────────────────────────────────
+  const windowStyle = isFullscreen
+    ? { position:'fixed', inset:0, width:'100%', height:'100%', borderRadius:0, zIndex:9999,
+        boxShadow:'none', display:'flex', flexDirection:'column',
+        backgroundColor:'var(--bg-chat)', border:'none' }
+    : { position:'fixed', bottom:'1rem', right:'1rem', zIndex:9999,
+        width:'calc(100vw - 2rem)', maxWidth:'860px', height:'90vh', maxHeight:'860px',
+        borderRadius:'1rem', overflow:'hidden', display:'flex', flexDirection:'column',
+        boxShadow:'var(--shadow-box)', border:'1px solid var(--border-box)',
+        backgroundColor:'var(--bg-chat)' };
+
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <>
-      {/* Contenedor del Botón Flotante */}
-      <div className={`fixed bottom-6 right-6 z-50 transition-all duration-300 origin-bottom-right ${isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'}`}>
-        <div className="animate-bounce" style={{ animationDuration: '3s' }}>
+      {/* Estilos CSS inyectados */}
+      <style dangerouslySetInnerHTML={{ __html: CHATBOT_CSS }} />
+
+      {/* Botón flotante */}
+      <div className={`fixed bottom-6 right-6 z-[9998] transition-all duration-300 origin-bottom-right
+                       ${isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'}`}>
+        <div style={{ animation:'bounce 3s ease-in-out infinite' }}>
           <button
             onClick={() => setIsOpen(true)}
-            className="w-16 h-16 p-0 rounded-full shadow-2xl hover:scale-110 transition-transform duration-300 flex items-center justify-center overflow-hidden border-2 border-[#1b4332] bg-[#a1c6f5]"
+            className="w-16 h-16 rounded-full shadow-2xl hover:scale-110 transition-transform duration-300 flex items-center justify-center overflow-hidden border-2 border-[#1b4332] bg-[#a1c6f5]"
             aria-label="Abrir asistente IA"
           >
-            <img 
-              src="/file.svg" 
-              alt="Limoncito Bot" 
-              className="w-full h-full object-cover" 
-            />
+            <img src="/file.svg" alt="Limoncito Bot" className="w-full h-full object-cover" />
           </button>
         </div>
       </div>
 
-      {/* Ventana del Chat */}
+      {/* Ventana de chat */}
       <div
-        className={`fixed bottom-6 right-6 z-50 w-full max-w-[380px] h-[550px] max-h-[80vh] bg-white rounded-2xl shadow-2xl flex flex-col transition-all duration-300 origin-bottom-right overflow-hidden ${isOpen ? 'scale-100 opacity-100' : 'scale-0 opacity-0 pointer-events-none'}`}
+        id="cbot-wrap"
+        data-theme={isDark ? 'dark' : 'light'}
+        style={{
+          ...windowStyle,
+          transition: 'opacity .3s, transform .3s',
+          opacity: isOpen ? 1 : 0,
+          transform: isOpen ? 'scale(1)' : 'scale(0)',
+          pointerEvents: isOpen ? 'auto' : 'none',
+          transformOrigin: isFullscreen ? 'center' : 'bottom right',
+        }}
       >
-        {/* Cabecera */}
-        <div className="bg-[#f0fdf4] border-b border-[#d8f3dc] p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full overflow-hidden border border-[#1b4332] flex items-center justify-center bg-[#a1c6f5] shrink-0">
-              <img 
-                src="/file.svg" 
-                alt="Limoncito Bot" 
-                className="w-full h-full object-cover" 
-              />
-            </div>
-            <div>
-              <h3 className="font-bold text-[#1b4332] text-sm">Asistente IA Citrolim</h3>
-              <div className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                <span className="text-xs text-green-600 font-medium">En línea</span>
-              </div>
-            </div>
+        {/* ─ Header ─ */}
+        <div className="px-4 py-3 flex items-center gap-3 shrink-0"
+             style={{ backgroundColor:'var(--bg-header)', borderBottom:'1px solid var(--border-div)' }}>
+          {/* Avatar + nombre */}
+          <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 cbot-avatar flex items-center justify-center">
+            <img src="/file.svg" alt="Limoncito Bot" className="w-full h-full object-cover" />
           </div>
-          <button onClick={() => setIsOpen(false)} className="text-gray-500 hover:text-gray-700 p-1">
-            <CloseIcon className="w-5 h-5" />
+          <div className="flex-1 min-w-0">
+            <h3 className="font-bold text-sm leading-tight truncate" style={{ color:'var(--text-title)' }}>
+              Asistente IA Citrolim
+            </h3>
+            <p className="text-xs" style={{ color:'var(--text-status)' }}>{statusText}</p>
+          </div>
+          {/* Tabs */}
+          <div className="flex rounded-xl overflow-hidden shrink-0" style={{ border:'1px solid var(--border-div)' }}>
+            <button className={`cbot-tab px-3 py-1.5 ${activePanel==='chat' ? 'active' : ''}`}
+                    onClick={() => setActivePanel('chat')}>💬 Chat</button>
+            <button className={`cbot-tab px-3 py-1.5 ${activePanel==='dashboard' ? 'active' : ''}`}
+                    onClick={() => setActivePanel('dashboard')}>📊 Dashboard</button>
+          </div>
+          {/* Tema */}
+          <button className="cbot-theme-btn" title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'} onClick={toggleTheme}>
+            {isDark ? '☀️' : '🌙'}
+          </button>
+          {/* Fullscreen */}
+          <button className="cbot-fs-btn" title={isFullscreen ? 'Restaurar tamaño' : 'Pantalla completa'} onClick={toggleFullscreen}>
+            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </button>
+          {/* Cerrar */}
+          <button className="cbot-fs-btn" title="Cerrar" onClick={closeChat}>
+            <CloseIcon size={14} />
           </button>
         </div>
 
-        {/* Área de Mensajes */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50" style={{ backgroundImage: 'radial-gradient(#e5e7eb 1px, transparent 1px)', backgroundSize: '16px 16px' }}>
-          {messages.map((msg, index) => (
-            <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[85%] p-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-[#1b4332] text-white rounded-tr-none' : 'bg-white border border-gray-200 text-gray-800 rounded-tl-none shadow-sm'}`}>
-                {msg.content}
-              </div>
+        {/* ─ Cuerpo ─ */}
+        <div className="flex-1 min-h-0 flex flex-col">
+          {/* Panel chat */}
+          <div className={`${activePanel === 'dashboard' ? 'hidden' : 'flex'} flex-col flex-1 min-h-0`}>
+            {/* Mensajes */}
+            <div className="cbot-scroll flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3"
+                 style={{ backgroundColor:'var(--bg-chat)', backgroundImage:'var(--dot-bg)', backgroundSize:'24px 24px' }}>
+              {messages.map((msg, i) => {
+                if (msg.role === 'user') {
+                  return (
+                    <div key={i} className="flex justify-end">
+                      <div className="cbot-bubble-user rounded-2xl rounded-br-sm px-4 py-2.5 text-sm leading-relaxed shadow-md"
+                           style={{ maxWidth:'84%' }}>
+                        {msg.content.split('\n').map((l, j) => <span key={j}>{l}{j < msg.content.split('\n').length-1 && <br/>}</span>)}
+                        <span className="block text-right text-[10px] mt-1 -mb-0.5 select-none"
+                              style={{ color:'rgba(255,255,255,.55)' }}>
+                          {new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }
+                if (msg.role === 'error') {
+                  return (
+                    <div key={i} className="flex items-end gap-2" style={{ maxWidth:'84%' }}>
+                      <div className="w-7 h-7 rounded-full flex items-center justify-center text-sm shrink-0 select-none"
+                           style={{ background:'rgba(239,68,68,.15)', border:'1px solid rgba(239,68,68,.3)' }}>⚠️</div>
+                      <div className="cbot-bubble-err rounded-2xl rounded-bl-sm px-4 py-2.5 text-sm leading-relaxed shadow-md">{msg.content}</div>
+                    </div>
+                  );
+                }
+                // assistant
+                const html  = marked.parse(msg.content);
+                const plain = typeof document !== 'undefined'
+                  ? (() => { const d = document.createElement('div'); d.innerHTML = html; return (d.textContent ?? d.innerText ?? '').replace(/\s+/g,' ').trim(); })()
+                  : html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                const ttsId = `cbot-tts-${i}`;
+                return (
+                  <div key={i} className="flex items-end gap-2" style={{ maxWidth:'86%' }}>
+                    <div className="w-7 h-7 rounded-full cbot-avatar flex items-center justify-center text-sm shrink-0 select-none">🍋</div>
+                    <div className="cbot-bubble-bot rounded-2xl rounded-bl-sm px-4 py-3 shadow-md min-w-0 overflow-hidden">
+                      <div className="cbot-md text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: html }} />
+                      <div className="cbot-footer flex items-center justify-between mt-2 pt-1.5">
+                        {hasTTS && (
+                          <button id={ttsId} className="cbot-tts"
+                                  title="Escuchar respuesta"
+                                  dangerouslySetInnerHTML={{ __html: SVG_SPEAKER }}
+                                  onClick={attachTtsClick(plain)}
+                          />
+                        )}
+                        <span className="text-[10px] select-none" style={{ color:'var(--text-time)' }}>
+                          {new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {/* Typing indicator */}
+              {isLoading && (
+                <div className="flex items-end gap-2" style={{ maxWidth:'84%' }}>
+                  <div className="w-7 h-7 rounded-full cbot-avatar flex items-center justify-center text-sm shrink-0 select-none">🍋</div>
+                  <div className="cbot-bubble-bot rounded-2xl rounded-bl-sm px-4 py-3 shadow-md flex items-center gap-1.5">
+                    {[0,150,300].map(d => (
+                      <span key={d} className="w-2 h-2 rounded-full animate-bounce"
+                            style={{ backgroundColor:'#34d399', animationDelay:`${d}ms` }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
             </div>
-          ))}
-          {isLoading && (
-            <div className="flex justify-start">
-              <div className="bg-white border border-gray-200 p-3 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-2 text-gray-500">
-                <Loader2 className="w-4 h-4 animate-spin text-[#40916c]" /> Escribiendo...
-              </div>
+            {/* Input */}
+            <div className="px-3 py-3 flex items-end gap-2 shrink-0"
+                 style={{ backgroundColor:'var(--bg-input-area)', borderTop:'1px solid var(--border-div)' }}>
+              <button
+                className={`cbot-mic ${isRecording ? 'recording' : ''}`}
+                title={
+                  !micSupported
+                    ? 'Reconocimiento de voz no disponible (usa Chrome o Edge)'
+                    : isRecording ? 'Detener grabación' : 'Activar micrófono'
+                }
+                style={!micSupported ? { opacity: 0.4, cursor: 'not-allowed' } : {}}
+                disabled={!micSupported}
+                onClick={toggleRecording}
+              >
+                <Mic size={16} />
+              </button>
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                maxLength={2000}
+                value={inputValue}
+                onChange={e => { setInputValue(e.target.value); resizeTextarea(); }}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+                placeholder="Escribe un mensaje… (Enter envía · Shift+Enter nueva línea)"
+                className="cbot-input flex-1 rounded-2xl px-4 py-2.5 text-sm resize-none leading-relaxed"
+                style={{ maxHeight:'9rem', overflowY:'auto' }}
+              />
+              <button className="cbot-send" disabled={!inputValue.trim() || isLoading} onClick={handleSend} aria-label="Enviar">
+                <Send size={18} />
+              </button>
             </div>
-          )}
-          <div ref={messagesEndRef} />
-        </div>
+          </div>
 
-        {/* Input */}
-        <div className="p-3 bg-white border-t border-gray-100">
-          <form onSubmit={handleSendMessage} className="flex gap-2">
-            <input
-              type="text"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Escribe un mensaje..."
-              className="flex-1 bg-gray-100 border-transparent focus:bg-white focus:border-[#40916c] focus:ring-2 focus:ring-[#d8f3dc] rounded-full px-4 py-2 text-sm outline-none transition-all"
-              disabled={isLoading}
-            />
-            <button
-              type="submit"
-              disabled={!inputValue.trim() || isLoading}
-              className="bg-[#40916c] text-white p-2.5 rounded-full hover:bg-[#2d6a4f] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
-            >
-              <Send className="w-4 h-4 ml-0.5" />
-            </button>
-          </form>
+          {/* Panel dashboard — JSX inline para que los refs de canvas sean estables */}
+          <div className={`${activePanel === 'chat' ? 'hidden' : 'flex'} flex-col flex-1 min-h-0`}>
+            <div className="cbot-scroll flex-1 overflow-y-auto px-4 py-4"
+                 style={{ backgroundColor:'var(--bg-chat)', backgroundImage:'var(--dot-bg)', backgroundSize:'24px 24px' }}>
+              {/* Banner */}
+              <div className="rounded-2xl px-5 py-4 mb-4 shadow-lg relative overflow-hidden"
+                   style={{ background:'linear-gradient(135deg,#065f46,#059669)' }}>
+                <div className="absolute inset-0 opacity-10" style={{ background:'radial-gradient(ellipse at 80% 50%,#fff 0%,transparent 60%)' }}/>
+                <p className="text-xs font-semibold uppercase tracking-widest opacity-80 mb-1 text-white">Citrolim S.A. de C.V.</p>
+                <h2 className="text-lg font-extrabold leading-tight mb-1 text-white">Digitalización, trazabilidad y cumplimiento<br/>para exportación de cítricos</h2>
+                <p className="text-xs opacity-75 text-white">FSSC 22000 v6 · FDA Registration · HACCP · Esquema reconocido por GFSI</p>
+              </div>
+              {/* KPIs */}
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                {[
+                  { label:'Exportación estimada 2025',       val:'28,400', unit:'ton',    sub:'▲ 14.5% vs 2024',              note:'Dato simulado para prototipo', pos:true  },
+                  { label:'Mercados monitoreados',            val:'12',     unit:'países', sub:'▲ 2 nuevos proyectados en 2025', note:null,                          pos:true  },
+                  { label:'Estado documental',                val:'Completo',unit:'',      sub:'FSSC · FDA · HACCP',            note:null,                          pos:false },
+                  { label:'Índice de confianza documental',  val:'98.1',   unit:'%',      sub:'Basado en documentación cargada',note:null,                          pos:false },
+                ].map(({ label, val, unit, sub, note, pos }) => (
+                  <div key={label} className="cbot-kpi rounded-xl px-4 py-3">
+                    <p className="text-xs font-medium mb-0.5" style={{ color:'var(--text-time)' }}>{label}</p>
+                    <p className="text-xl font-extrabold leading-tight" style={{ color:'var(--accent)' }}>
+                      {val}{unit && <span className="text-sm font-normal"> {unit}</span>}
+                    </p>
+                    <p className="text-xs mt-0.5" style={{ color: pos ? 'var(--accent)' : 'var(--text-time)' }}>{sub}</p>
+                    {note && <p className="text-[10px] mt-0.5 italic" style={{ color:'var(--text-time)' }}>{note}</p>}
+                  </div>
+                ))}
+              </div>
+              {/* Charts fila 1 */}
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                <div className="cbot-chart-card rounded-xl p-4">
+                  <p className="text-xs font-bold mb-3" style={{ color:'var(--text-title)' }}>📦 Tendencia estimada de exportación (ton)</p>
+                  <div style={{ position:'relative', height:160 }}><canvas ref={canvasTrend}/></div>
+                </div>
+                <div className="cbot-chart-card rounded-xl p-4">
+                  <p className="text-xs font-bold mb-3" style={{ color:'var(--text-title)' }}>🌎 Destinos de exportación</p>
+                  <div style={{ position:'relative', height:160 }}><canvas ref={canvasDest}/></div>
+                </div>
+              </div>
+              {/* Chart calidad */}
+              <div className="cbot-chart-card rounded-xl p-4 mb-4">
+                <p className="text-xs font-bold mb-3" style={{ color:'var(--text-title)' }}>✅ Indicadores de calidad y competitividad</p>
+                <div style={{ position:'relative', height:140 }}><canvas ref={canvasQuality}/></div>
+              </div>
+              {/* Certificaciones */}
+              <div className="cbot-chart-card rounded-xl p-4 mb-4">
+                <p className="text-xs font-bold mb-3" style={{ color:'var(--text-title)' }}>🏅 Certificaciones internacionales</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    ['🏆','FSSC 22000 v6',    'Food Safety System Cert.'],
+                    ['🇺🇸','FDA Registered',   'US Food & Drug Admin.'],
+                    ['🛡️','HACCP Certified',   'Hazard Analysis CCP'],
+                    ['🌐','Esquema GFSI',      'Reconocido vía FSSC 22000'],
+                    ['♻️','Sustainability L2', 'Compromiso ambiental'],
+                    ['📋','Código de Ética',   'POLDIR-037'],
+                  ].map(([ico, name, sub]) => (
+                    <div key={name} className="cbot-cert rounded-lg px-3 py-2 flex items-center gap-2">
+                      <span className="text-lg">{ico}</span>
+                      <div>
+                        <p className="text-xs font-bold" style={{ color:'var(--text-title)' }}>{name}</p>
+                        <p className="text-[10px]"       style={{ color:'var(--text-time)'  }}>{sub}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {/* Por qué Citrolim */}
+              <div className="cbot-chart-card rounded-xl p-4 mb-2">
+                <p className="text-xs font-bold mb-3" style={{ color:'var(--text-title)' }}>🚀 ¿Por qué Citrolim para el comercio exterior?</p>
+                <div className="flex flex-col gap-2">
+                  {[
+                    ['Trazabilidad 100% digital',        'seguimiento lote a lote desde campo hasta destino.'],
+                    ['Control de alérgenos certificado', 'procedimiento PROCCJ-012 alineado a normas internacionales.'],
+                    ['Plan de retiro eficiente',          'protocolo PROCCJ-021 reduce riesgo regulatorio en exportación.'],
+                    ['Política ambiental activa',         'POLDIR-005 cumple exigencias ESG de compradores europeos.'],
+                    ['Soporte 24 horas',                  'atención continua para clientes B2B en todas las zonas horarias.'],
+                  ].map(([bold, rest]) => (
+                    <div key={bold} className="flex items-start gap-2">
+                      <span className="text-sm shrink-0 mt-0.5" style={{ color:'var(--accent)' }}>✦</span>
+                      <p className="text-xs leading-relaxed" style={{ color:'var(--text-msg)' }}>
+                        <strong style={{ color:'var(--text-title)' }}>{bold}</strong> — {rest}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {/* Disclaimer */}
+              <div className="rounded-xl px-4 py-3 mb-2 text-center"
+                   style={{ border:'1px solid var(--border-div)', backgroundColor:'var(--bg-kpi)' }}>
+                <p className="text-[10px] italic leading-relaxed" style={{ color:'var(--text-time)' }}>
+                  Los indicadores combinan documentación interna y datos simulados para fines de prototipo. Las cifras de exportación y mercados representan escenarios de demostración para validar trazabilidad, cumplimiento documental y análisis B2B.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </>
