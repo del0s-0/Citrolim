@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Leaf, Droplet, ShieldCheck, MapPin, Phone, Mail, ChevronRight, Menu, X, Sun } from 'lucide-react';
+import { Leaf, Droplet, ShieldCheck, MapPin, Phone, Mail, ChevronRight, Menu, X, Sun, MessageSquare, Send, Bot, X as CloseIcon, Loader2 } from 'lucide-react';
 
 // --- Custom Hooks for Animations ---
 const useElementOnScreen = (options) => {
@@ -36,6 +36,171 @@ const FadeInSection = ({ children, delay = 'delay-0', className = '' }) => {
     </div>
   );
 };
+
+// --- Componente del Chatbot ---
+const Chatbot = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState([
+    {
+      role: 'assistant',
+      content: '¡Hola! Soy el asistente virtual de Citrolim. ¿En qué te puedo ayudar hoy? Puedo responder dudas sobre exportación, cultivo de cítricos o nuestra plataforma Círculo Verde.'
+    }
+  ]);
+  const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isOpen]);
+
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    if (!inputValue.trim() || isLoading) return;
+
+    const userMessage = inputValue.trim();
+    setInputValue('');
+    setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    setIsLoading(true);
+
+    try {
+      const apiKey = ""; // API Key proveída por el entorno
+      const systemInstruction = `Eres un asistente virtual experto en agronomía para la empresa "Citrolim", ubicada en Tierra Caliente, Michoacán (México). 
+      Citrolim se especializa en la exportación mayorista de cítricos (Limón Persa, Mexicano), aceites esenciales y jugos concentrados. 
+      Ayudas a productores locales a cumplir con normas internacionales (LMR, inocuidad) y los invitas a unirse al programa "Círculo Verde" para digitalizar sus parcelas y asegurar exportaciones sin rechazos. 
+      Responde de manera profesional, amable, y concisa.`;
+
+      // Preparamos el historial para Gemini
+      const contents = messages.map(msg => ({
+        role: msg.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: msg.content }]
+      }));
+      contents.push({ role: 'user', parts: [{ text: userMessage }] });
+
+      const payload = {
+        contents: contents,
+        systemInstruction: { parts: [{ text: systemInstruction }] }
+      };
+
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error('Error al conectar con el asistente.');
+
+      const data = await response.json();
+      const botReply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+
+      if (botReply) {
+        setMessages(prev => [...prev, { role: 'assistant', content: botReply }]);
+      } else {
+        throw new Error('Respuesta vacía');
+      }
+
+    } catch (error) {
+      console.error(error);
+      setMessages(prev => [...prev, { role: 'assistant', content: 'Lo siento, en este momento tengo problemas de conexión. Por favor, intenta de nuevo más tarde o contacta soporte.' }]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <>
+      {/* Contenedor del Botón Flotante */}
+      <div className={`fixed bottom-6 right-6 z-50 transition-all duration-300 origin-bottom-right ${isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'}`}>
+        <div className="animate-bounce" style={{ animationDuration: '3s' }}>
+          <button
+            onClick={() => setIsOpen(true)}
+            className="w-16 h-16 p-0 rounded-full shadow-2xl hover:scale-110 transition-transform duration-300 flex items-center justify-center overflow-hidden border-2 border-[#1b4332] bg-[#a1c6f5]"
+            aria-label="Abrir asistente IA"
+          >
+            <img 
+              src="/file.svg" 
+              alt="Limoncito Bot" 
+              className="w-full h-full object-cover" 
+            />
+          </button>
+        </div>
+      </div>
+
+      {/* Ventana del Chat */}
+      <div
+        className={`fixed bottom-6 right-6 z-50 w-full max-w-[380px] h-[550px] max-h-[80vh] bg-white rounded-2xl shadow-2xl flex flex-col transition-all duration-300 origin-bottom-right overflow-hidden ${isOpen ? 'scale-100 opacity-100' : 'scale-0 opacity-0 pointer-events-none'}`}
+      >
+        {/* Cabecera */}
+        <div className="bg-[#f0fdf4] border-b border-[#d8f3dc] p-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full overflow-hidden border border-[#1b4332] flex items-center justify-center bg-[#a1c6f5] shrink-0">
+              <img 
+                src="/file.svg" 
+                alt="Limoncito Bot" 
+                className="w-full h-full object-cover" 
+              />
+            </div>
+            <div>
+              <h3 className="font-bold text-[#1b4332] text-sm">Asistente IA Citrolim</h3>
+              <div className="flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                <span className="text-xs text-green-600 font-medium">En línea</span>
+              </div>
+            </div>
+          </div>
+          <button onClick={() => setIsOpen(false)} className="text-gray-500 hover:text-gray-700 p-1">
+            <CloseIcon className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Área de Mensajes */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50" style={{ backgroundImage: 'radial-gradient(#e5e7eb 1px, transparent 1px)', backgroundSize: '16px 16px' }}>
+          {messages.map((msg, index) => (
+            <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div className={`max-w-[85%] p-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-[#1b4332] text-white rounded-tr-none' : 'bg-white border border-gray-200 text-gray-800 rounded-tl-none shadow-sm'}`}>
+                {msg.content}
+              </div>
+            </div>
+          ))}
+          {isLoading && (
+            <div className="flex justify-start">
+              <div className="bg-white border border-gray-200 p-3 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-2 text-gray-500">
+                <Loader2 className="w-4 h-4 animate-spin text-[#40916c]" /> Escribiendo...
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Input */}
+        <div className="p-3 bg-white border-t border-gray-100">
+          <form onSubmit={handleSendMessage} className="flex gap-2">
+            <input
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder="Escribe un mensaje..."
+              className="flex-1 bg-gray-100 border-transparent focus:bg-white focus:border-[#40916c] focus:ring-2 focus:ring-[#d8f3dc] rounded-full px-4 py-2 text-sm outline-none transition-all"
+              disabled={isLoading}
+            />
+            <button
+              type="submit"
+              disabled={!inputValue.trim() || isLoading}
+              className="bg-[#40916c] text-white p-2.5 rounded-full hover:bg-[#2d6a4f] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
+            >
+              <Send className="w-4 h-4 ml-0.5" />
+            </button>
+          </form>
+        </div>
+      </div>
+    </>
+  );
+};
+
 
 // --- Main Application Component ---
 export default function App() {
@@ -84,7 +249,7 @@ export default function App() {
       `}} />
 
       {/* --- Navbar --- */}
-      <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white/90 backdrop-blur-md shadow-sm py-3' : 'bg-transparent py-5'}`}>
+      <nav className={`fixed w-full z-40 transition-all duration-300 ${isScrolled ? 'bg-white/90 backdrop-blur-md shadow-sm py-3' : 'bg-transparent py-5'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
           <div className="flex items-center gap-2">
             <Sun className="h-8 w-8 text-[#eab308]" />
@@ -177,7 +342,7 @@ export default function App() {
             { icon: <Leaf className="h-10 w-10 text-[#40916c]"/>, title: "Agricultura Sostenible", desc: "Prácticas respetuosas con la tierra caliente y sus recursos hídricos." }
           ].map((item, i) => (
             <FadeInSection key={i} delay={`delay-${i * 100}`}>
-              <div className="bg-white p-8 rounded-3xl shadow-sm border border-[#e2e8f0] hover:shadow-xl transition-shadow text-center group">
+              <div className="bg-white p-8 rounded-3xl shadow-sm border border-[#e2e8f0] hover:shadow-xl transition-shadow text-center group h-full">
                 <div className="bg-[#f0fdf4] w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   {item.icon}
                 </div>
@@ -315,13 +480,22 @@ export default function App() {
           </div>
         </div>
         
-        <div className="max-w-7xl mx-auto px-6 border-t border-[#2d6a4f] pt-8 text-center text-[#95d5b2] text-sm">
-          <p>&copy; 2026 Citrolim S.A. de C.V. - Prototipo para HackaTEC. Todos los derechos reservados.</p>
+        <div className="max-w-7xl mx-auto px-6 border-t border-[#2d6a4f] pt-8 text-center text-[#95d5b2] text-sm flex flex-col md:flex-row justify-between items-center gap-4">
+          <p>&copy; 2026 Citrolim S.A. de C.V. - Prototipo para HackaTEC.</p>
+          <div className="flex gap-4">
+             <a href="#" className="hover:text-white transition-colors">Privacidad</a>
+             <a href="#" className="hover:text-white transition-colors">Términos</a>
+          </div>
         </div>
       </footer>
+
+      {/* --- Inject Chatbot --- */}
+      <Chatbot />
     </div>
   );
 }
+
+// --- Componentes Gráficos Personalizados ---
 
 // Icon helper components missing from lucide-react import list
 function Check(props) {
