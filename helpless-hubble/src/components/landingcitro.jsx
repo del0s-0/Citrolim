@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Leaf, Droplet, ShieldCheck, MapPin, Phone, Mail, ChevronRight, Menu, X, Sun, Sparkles } from 'lucide-react';
-import Dashboard from './Dashboard.jsx';
 
 // --- Custom Hooks for Animations ---
 const useElementOnScreen = (options) => {
@@ -42,7 +41,6 @@ const FadeInSection = ({ children, delay = 'delay-0', className = '' }) => {
 export default function App() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showDashboard, setShowDashboard] = useState(false);
 
   // Handle Navbar Background on Scroll
   useEffect(() => {
@@ -54,17 +52,12 @@ export default function App() {
   }, []);
 
   return (
-    <div className="w-full overflow-hidden min-h-screen relative bg-[#fdfbf7]">
-      <div 
-        className={`flex w-[200vw] transition-transform duration-500 ease-in-out ${
-          showDashboard ? '-translate-x-1/2' : 'translate-x-0'
-        }`}
-      >
-        {/* --- Landing Page View (100vw) --- */}
-        <div className="w-[100vw] shrink-0 min-h-screen bg-[#fdfbf7] font-sans overflow-x-hidden text-[#1b4332] relative">
-          
-          {/* --- Global Custom Styles for Animations & Waves --- */}
-          <style dangerouslySetInnerHTML={{__html: `
+    <div className="w-full min-h-screen relative bg-[#fdfbf7]">
+      {/* --- Landing Page View --- */}
+      <div className="min-h-screen bg-[#fdfbf7] font-sans overflow-x-hidden text-[#1b4332] relative">
+        
+        {/* --- Global Custom Styles for Animations & Waves --- */}
+        <style dangerouslySetInnerHTML={{__html: `
             @keyframes float {
               0% { transform: translateY(0px) rotate(0deg); }
               50% { transform: translateY(-20px) rotate(2deg); }
@@ -91,55 +84,56 @@ export default function App() {
             @media (min-width: 768px) {
               .wave-bottom svg { height: 120px; }
             }
-          `}} />
+        `}} />
 
-          {/* --- Navbar --- */}
-          <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white/90 backdrop-blur-md shadow-sm py-3' : 'bg-transparent py-5'}`}>
-            <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <Sun className="h-8 w-8 text-[#eab308]" />
-                <span className="text-2xl font-bold tracking-tighter text-[#1b4332]">CITROLIM</span>
-              </div>
+        {/* --- Navbar --- */}
+        <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white/90 backdrop-blur-md shadow-sm py-3' : 'bg-transparent py-5'}`}>
+          <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+            <div className="flex items-center gap-2">
+              <Sun className="h-8 w-8 text-[#eab308]" />
+              <span className="text-2xl font-bold tracking-tighter text-[#1b4332]">CITROLIM</span>
+            </div>
+            
+            {/* Desktop Menu */}
+            <div className="hidden md:flex items-center gap-8 font-medium">
+              <a href="#origen" className="hover:text-[#40916c] transition-colors">Nuestro Origen</a>
+              <a href="#productos" className="hover:text-[#40916c] transition-colors">Productos</a>
+              <a href="#circulo-verde" className="flex items-center gap-1 text-[#2d6a4f] bg-[#d8f3dc] px-4 py-2 rounded-full hover:bg-[#b7e4c7] transition-colors">
+                <ShieldCheck className="h-4 w-4" /> Círculo Verde
+              </a>
+              <a href="#contacto" className="hover:text-[#40916c] transition-colors">Contacto</a>
               
-              {/* Desktop Menu */}
-              <div className="hidden md:flex items-center gap-8 font-medium">
-                <a href="#origen" className="hover:text-[#40916c] transition-colors">Nuestro Origen</a>
-                <a href="#productos" className="hover:text-[#40916c] transition-colors">Productos</a>
-                <a href="#circulo-verde" className="flex items-center gap-1 text-[#2d6a4f] bg-[#d8f3dc] px-4 py-2 rounded-full hover:bg-[#b7e4c7] transition-colors">
-                  <ShieldCheck className="h-4 w-4" /> Círculo Verde
-                </a>
-                <a href="#contacto" className="hover:text-[#40916c] transition-colors">Contacto</a>
-                
-                {/* Subtle top-right dashboard toggle button */}
-                <button 
-                  onClick={() => setShowDashboard(true)}
-                  className="flex items-center gap-1.5 text-xs font-bold text-[#1b4332] bg-[#fef9c3] border border-[#eab308] px-4 py-2 rounded-full hover:bg-[#fde047] transition-all cursor-pointer shadow-sm hover:scale-105"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[#eab308]" /> Portal Dashboard
-                </button>
-              </div>
-
-              {/* Mobile Menu Toggle */}
-              <button className="md:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-                {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-              </button>
+              {/* Dashboard link */}
+              <a
+                href="/dashboard"
+                className="flex items-center gap-1.5 text-xs font-bold text-[#1b4332] bg-[#fef9c3] border border-[#eab308] px-4 py-2 rounded-full hover:bg-[#fde047] transition-all cursor-pointer shadow-sm hover:scale-105"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#eab308]" /> Portal Dashboard
+              </a>
             </div>
 
-            {/* Mobile Menu */}
-            {mobileMenuOpen && (
-              <div className="md:hidden absolute top-full left-0 w-full bg-white shadow-lg py-4 flex flex-col items-center gap-4">
-                 <a href="#origen" onClick={() => setMobileMenuOpen(false)}>Nuestro Origen</a>
-                 <a href="#productos" onClick={() => setMobileMenuOpen(false)}>Productos</a>
-                 <a href="#circulo-verde" onClick={() => setMobileMenuOpen(false)} className="text-[#2d6a4f] font-bold">Círculo Verde</a>
-                 <button 
-                   onClick={() => { setShowDashboard(true); setMobileMenuOpen(false); }}
-                   className="w-4/5 text-center bg-[#d8f3dc] text-[#1b4332] font-bold py-2 rounded-full border border-[#b7e4c7] mt-2 flex items-center justify-center gap-2 cursor-pointer"
-                 >
-                   <Sparkles className="h-4 w-4 text-[#2d6a4f]" /> Portal Dashboard
-                 </button>
-              </div>
-            )}
-          </nav>
+            {/* Mobile Menu Toggle */}
+            <button className="md:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </button>
+          </div>
+
+          {/* Mobile Menu */}
+          {mobileMenuOpen && (
+            <div className="md:hidden absolute top-full left-0 w-full bg-white shadow-lg py-4 flex flex-col items-center gap-4">
+               <a href="#origen" onClick={() => setMobileMenuOpen(false)}>Nuestro Origen</a>
+               <a href="#productos" onClick={() => setMobileMenuOpen(false)}>Productos</a>
+               <a href="#circulo-verde" onClick={() => setMobileMenuOpen(false)} className="text-[#2d6a4f] font-bold">Círculo Verde</a>
+               <a
+                 href="/dashboard"
+                 onClick={() => setMobileMenuOpen(false)}
+                 className="w-4/5 text-center bg-[#d8f3dc] text-[#1b4332] font-bold py-2 rounded-full border border-[#b7e4c7] mt-2 flex items-center justify-center gap-2 cursor-pointer"
+               >
+                 <Sparkles className="h-4 w-4 text-[#2d6a4f]" /> Portal Dashboard
+               </a>
+            </div>
+          )}
+        </nav>
 
           {/* --- Hero Section (Pastel Yellow) --- */}
           <section className="relative pt-32 pb-48 bg-[#fef9c3] overflow-hidden">
@@ -261,13 +255,13 @@ export default function App() {
                   ))}
                 </ul>
                 
-                {/* Trigger Dashboard sliding on click */}
-                <button 
-                  onClick={() => setShowDashboard(true)}
-                  className="bg-[#1b4332] text-white px-8 py-4 rounded-full font-bold hover:bg-[#2d6a4f] transition-all shadow-lg cursor-pointer hover:scale-105"
+                {/* Portal de productores */}
+                <a 
+                  href="/dashboard"
+                  className="inline-flex items-center justify-center bg-[#1b4332] text-white px-8 py-4 rounded-full font-bold hover:bg-[#2d6a4f] transition-all shadow-lg cursor-pointer hover:scale-105"
                 >
                   Portal para Productores
-                </button>
+                </a>
               </FadeInSection>
             </div>
 
@@ -339,13 +333,13 @@ export default function App() {
                 <h4 className="text-xl font-bold mb-6 text-[#fef9c3]">Portal HackaTEC</h4>
                 <p className="text-[#b7e4c7] mb-4">Ingreso exclusivo para productores aliados y verificación de trazabilidad LMR.</p>
                 
-                {/* Trigger Dashboard sliding on click */}
-                <button 
-                  onClick={() => setShowDashboard(true)}
-                  className="w-full bg-[#40916c] hover:bg-[#2d6a4f] text-white font-bold py-3 rounded-xl transition-colors border border-[#52b788] cursor-pointer"
+                {/* Acceso directo al portal */}
+                <a 
+                  href="/dashboard"
+                  className="block w-full text-center bg-[#40916c] hover:bg-[#2d6a4f] text-white font-bold py-3 rounded-xl transition-colors border border-[#52b788] cursor-pointer"
                 >
                   Acceso a Productores
-                </button>
+                </a>
               </div>
             </div>
             
@@ -353,13 +347,6 @@ export default function App() {
               <p>&copy; 2026 Citrolim S.A. de C.V. - Prototipo para HackaTEC. Todos los derechos reservados.</p>
             </div>
           </footer>
-
-        </div>
-        
-        {/* --- Dashboard View (100vw) --- */}
-        <div className="w-[100vw] shrink-0 h-screen overflow-hidden bg-[#f1f5f9]">
-          <Dashboard onBack={() => setShowDashboard(false)} />
-        </div>
 
       </div>
     </div>

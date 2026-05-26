@@ -27,7 +27,7 @@ import {
   getAiAnswer 
 } from '../data/mockData.js';
 
-export default function Dashboard({ onBack }) {
+export default function Dashboard({ onBack = undefined } = {}) {
   const handleBack = onBack ?? (() => window.history.back());
   // --- States ---
   const [activeTab, setActiveTab] = useState('resumen');
