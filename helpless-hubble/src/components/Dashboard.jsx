@@ -26,6 +26,28 @@ import {
   inicialShipments, 
   getAiAnswer 
 } from '../data/mockData.js';
+import limonPersaImg from '../IMGs/limonpersa.webp';
+import limonMexicanoImg from '../IMGs/limonmexicano.jpg';
+import aceiteImg from '../IMGs/aceite.webp';
+import polvoImg from '../IMGs/polvo.jpg';
+import logoImg from '../IMGs/logo.jpg';
+
+const inventoryVisuals = {
+  limon_persa: {
+    image: limonPersaImg,
+  },
+  limon_mexicano: {
+    image: limonMexicanoImg,
+  },
+  aceite_esencial: {
+    image: aceiteImg,
+  },
+  polvo: {
+    image: polvoImg,
+  },
+};
+
+const resolveImageSrc = (imageAsset) => imageAsset?.src ?? imageAsset?.default ?? imageAsset;
 
 export default function Dashboard({ onBack = undefined } = {}) {
   const handleBack = onBack ?? (() => window.history.back());
@@ -539,8 +561,12 @@ export default function Dashboard({ onBack = undefined } = {}) {
         <div>
           <div className="p-6 border-b border-[#24533f] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-6 w-6 text-[#eab308]" />
-              <span className="text-xl font-bold tracking-wider">CÍRCULO VERDE</span>
+              <img
+                src={resolveImageSrc(logoImg)}
+                alt="Citrolim"
+                className="h-8 w-8 rounded-full object-contain p-0.5"
+              />
+              <span className="text-xl font-bold tracking-wider">Panel de Control</span>
             </div>
             <span className="text-[10px] bg-[#2d6a4f] text-[#b7e4c7] px-2.5 py-0.5 rounded-full font-bold">PORTAL</span>
           </div>
@@ -787,47 +813,55 @@ export default function Dashboard({ onBack = undefined } = {}) {
                   </p>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {products.map(prod => {
+                      const visual = inventoryVisuals[prod.id] ?? inventoryVisuals.limon_persa;
                       const warningsCount = prod.batches.filter(b => b.status === 'warning').length;
                       const dangerCount = prod.batches.filter(b => b.status === 'danger').length;
                       return (
                         <div
                           key={prod.id}
                           onClick={() => setSelectedProductId(prod.id)}
-                          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-[#40916c] transition-all cursor-pointer group flex flex-col justify-between"
+                          className="relative overflow-hidden rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-[#40916c] transition-all cursor-pointer group flex flex-col justify-between min-h-[260px]"
                         >
-                          <div>
+                          <div className="absolute inset-0">
+                            <img
+                              src={resolveImageSrc(visual.image)}
+                              alt={prod.name}
+                              className="h-full w-full object-cover opacity-20 transition-transform duration-500 group-hover:scale-105"
+                            />
+                          </div>
+                          <div className="relative z-10 p-6 flex-1 flex flex-col justify-between text-white">
                             <div className="flex justify-between items-start mb-4">
-                              <h3 className="font-extrabold text-lg text-slate-800 group-hover:text-[#2d6a4f]">{prod.name}</h3>
-                              <span className="text-xs bg-slate-100 px-3 py-1 rounded-full text-slate-600 font-bold">
+                              <h3 className="font-extrabold text-lg text-slate-900 drop-shadow-sm group-hover:text-[#1b4332] transition-colors">{prod.name}</h3>
+                              <span className="text-xs bg-white/70 backdrop-blur-md px-3 py-1 rounded-full text-slate-900 font-bold border border-slate-200/80">
                                 {prod.batches.length} Lotes
                               </span>
                             </div>
                             
-                            <div className="mt-4 space-y-2">
+                            <div className="mt-4 space-y-2 rounded-2xl bg-white/65 backdrop-blur-sm p-4 border border-slate-200/70">
                               <div className="flex justify-between text-xs">
-                                <span className="text-slate-400">Stock Total:</span>
-                                <span className="font-bold text-slate-700">{prod.totalStock.toLocaleString()} {prod.unit}</span>
+                                <span className="text-slate-600">Stock Total:</span>
+                                <span className="font-bold text-slate-900">{prod.totalStock.toLocaleString()} {prod.unit}</span>
                               </div>
-                              <div className="flex gap-2 mt-4 pt-4 border-t border-slate-100">
+                              <div className="flex gap-2 mt-4 pt-4 border-t border-slate-200/70">
                                 {dangerCount > 0 && (
-                                  <span className="text-[10px] bg-red-50 text-red-700 border border-red-100 font-bold px-2 py-0.5 rounded-full">
+                                  <span className="text-[10px] bg-red-50 text-red-700 border border-red-200 font-bold px-2 py-0.5 rounded-full backdrop-blur-sm">
                                     {dangerCount} Peligro LMR
                                   </span>
                                 )}
                                 {warningsCount > 0 && (
-                                  <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-100 font-bold px-2 py-0.5 rounded-full">
+                                  <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 font-bold px-2 py-0.5 rounded-full backdrop-blur-sm">
                                     {warningsCount} Advertencia
                                   </span>
                                 )}
                                 {dangerCount === 0 && warningsCount === 0 && (
-                                  <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-100 font-bold px-2 py-0.5 rounded-full">
+                                  <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-2 py-0.5 rounded-full backdrop-blur-sm">
                                     Apto Exportación
                                   </span>
                                 )}
                               </div>
                             </div>
                           </div>
-                          <span className="text-xs text-[#2d6a4f] font-bold mt-6 inline-block group-hover:translate-x-1 transition-transform">
+                          <span className="relative z-10 text-xs text-slate-700 font-bold mt-6 inline-block px-6 pb-6 group-hover:translate-x-1 transition-transform drop-shadow-sm">
                             Ver lotes e inventario →
                           </span>
                         </div>

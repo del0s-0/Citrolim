@@ -37,6 +37,16 @@ export const inicialProducts = [
       { id: 'AE-2026-01', weight: 300, harvestDate: '2026-05-05', chemicalLabels: [], status: 'compliant', notes: 'Destilado puro de primera prensa.' },
       { id: 'AE-2026-02', weight: 200, harvestDate: '2026-05-18', chemicalLabels: ['Imidacloprid'], status: 'warning', notes: 'Trazas mínimas de Imidacloprid detectadas.' }
     ]
+  },
+  {
+    id: 'polvo',
+    name: 'Polvo de Limón',
+    unit: 'kg',
+    totalStock: 120,
+    batches: [
+      { id: 'PO-2026-01', weight: 70, harvestDate: '2026-05-14', chemicalLabels: [], status: 'compliant', notes: 'Deshidratado y molido para formulaciones alimentarias.' },
+      { id: 'PO-2026-02', weight: 50, harvestDate: '2026-05-21', chemicalLabels: ['Glifosato'], status: 'warning', notes: 'Lote en revisión por trazas preventivas de Glifosato.' }
+    ]
   }
 ];
 
