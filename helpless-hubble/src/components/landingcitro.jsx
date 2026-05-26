@@ -167,6 +167,9 @@ const Chatbot = () => {
 
   const messagesEndRef  = useRef(null);
   const recognitionRef  = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const audioChunksRef = useRef([]);
   const textareaRef     = useRef(null);
   const activeTtsBtnRef = useRef(null);
   const chartInstances  = useRef({ trend: null, dest: null, quality: null });
@@ -186,27 +189,33 @@ const Chatbot = () => {
   // Actualizar tema en charts al cambiar
   useEffect(() => { updateChartsTheme(); }, [isDark]);
 
-  // ── Speech Recognition ───────────────────────────────────────────────────
-  // Chrome/Edge/Opera/Brave: webkitSpeechRecognition  |  Safari: webkitSpeechRecognition
-  // Firefox: sin soporte → mic deshabilitado con tooltip
-  //
-  // IMPORTANTE — por qué falla en Brave/Opera/Chrome:
-  //   - Brave Shields bloquea la llamada a los servidores de Google → error "network"
-  //   - Chrome/Opera en HTTP (no localhost) también bloquean → error "network"
-  //   - Solución Brave: clic en 🦁 → desactivar Shields para este sitio
-  //   - Solución Chrome/Opera: acceder vía HTTPS o localhost
+  // ── Micrófono ────────────────────────────────────────────────────────────
+  // Primero intenta SpeechRecognition. Si no existe o falla, usa MediaRecorder
+  // y transcribe el audio en el backend. Ese camino funciona mejor en Linux.
   const [micSupported, setMicSupported] = useState(false);
   const micSrcRef = useRef(null); // guarda el constructor para recrear instancias
+  const preferServerTranscriptionRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const SRC = (/** @type {any} */ (window)).SpeechRecognition
              || (/** @type {any} */ (window)).webkitSpeechRecognition;
-    if (!SRC) return;
-    micSrcRef.current = SRC;
-    setMicSupported(true);
-    recognitionRef.current = buildRec(SRC);
-    return () => { try { recognitionRef.current?.abort(); } catch (_) {} };
+    const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+    const isLinux = /Linux/i.test(navigator.userAgent);
+    preferServerTranscriptionRef.current = Boolean(canRecord && isLinux);
+
+    if (SRC && !preferServerTranscriptionRef.current) {
+      micSrcRef.current = SRC;
+      recognitionRef.current = buildRec(SRC);
+    }
+
+    setMicSupported(Boolean(SRC || canRecord));
+
+    return () => {
+      try { recognitionRef.current?.abort(); } catch (_) {}
+      try { mediaRecorderRef.current?.stop(); } catch (_) {}
+      try { mediaStreamRef.current?.getTracks()?.forEach(track => track.stop()); } catch (_) {}
+    };
   }, []);
 
   // Construye (o reconstruye) la instancia de reconocimiento.
@@ -237,8 +246,12 @@ const Chatbot = () => {
       if (e.error === 'aborted') return; // cancelación normal, no mostrar nada
 
       if (e.error === 'network') {
-        // Un reintento silencioso antes de mostrar el error
-        if (networkRetry === 0) { networkRetry++; return; }
+        // Si el servicio del navegador falla, usar el fallback compatible con Linux.
+        if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+          startMediaRecording();
+          networkRetry = 0;
+          return;
+        }
 
         // Diagnosticar causa probable según el contexto del navegador
         const win  = /** @type {any} */ (window);
@@ -273,6 +286,92 @@ const Chatbot = () => {
     };
 
     return rec;
+  };
+
+  const getAudioMimeType = () => {
+    if (typeof MediaRecorder === 'undefined') return '';
+    if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) return 'audio/webm;codecs=opus';
+    if (MediaRecorder.isTypeSupported('audio/webm')) return 'audio/webm';
+    if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) return 'audio/ogg;codecs=opus';
+    if (MediaRecorder.isTypeSupported('audio/ogg')) return 'audio/ogg';
+    return '';
+  };
+
+  const transcribeAudio = async (blob) => {
+    const form = new FormData();
+    const extension = blob.type.includes('ogg') ? 'ogg' : 'webm';
+    form.append('audio', blob, `citrolim-audio.${extension}`);
+
+    const res = await fetch('/api/transcribe', {
+      method: 'POST',
+      body: form,
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok || data.error) {
+      throw new Error(data.error || 'No se pudo transcribir el audio.');
+    }
+
+    return data.text || '';
+  };
+
+  const startMediaRecording = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      addMsg({ role: 'error', content: '🎙 Tu navegador no permite grabar audio en este contexto. Usa localhost o HTTPS.' });
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = getAudioMimeType();
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      audioChunksRef.current = [];
+      mediaStreamRef.current = stream;
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data?.size) audioChunksRef.current.push(event.data);
+      };
+
+      recorder.onstop = async () => {
+        setIsRecording(false);
+        setStatusText('Transcribiendo…');
+        stream.getTracks().forEach(track => track.stop());
+        recorder.requestData?.();
+
+        try {
+          const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+          if (blob.size === 0) {
+            addMsg({ role: 'error', content: 'No se capturó audio. Mantén presionado/graba unos segundos y vuelve a intentarlo.' });
+            setStatusText('En línea');
+            return;
+          }
+
+          const text = (await transcribeAudio(blob)).trim();
+          if (text) {
+            setInputValue(text);
+            setStatusText('En línea');
+            setTimeout(() => resizeTextarea(), 0);
+          } else {
+            addMsg({ role: 'error', content: 'No pude detectar voz clara en el audio.' });
+            setStatusText('En línea');
+          }
+        } catch (error) {
+          addMsg({ role: 'error', content: error.message || 'No se pudo transcribir el audio.' });
+          setStatusText('En línea');
+        }
+      };
+
+      recorder.start(250);
+      setIsRecording(true);
+      setStatusText('Grabando… toca el micrófono para detener');
+    } catch (error) {
+      setIsRecording(false);
+      setStatusText('En línea');
+      addMsg({ role: 'error', content: 'No pude acceder al micrófono. Revisa permisos del navegador y que otra app no lo esté usando.' });
+    }
   };
 
   // Inicializar charts cuando se muestra el panel dashboard.
@@ -447,11 +546,25 @@ const Chatbot = () => {
   // ── Toggle micrófono ─────────────────────────────────────────────────────
   const toggleRecording = () => {
     if (!micSupported || isLoading) return;
-    const rec = recognitionRef.current;
-    if (!rec) return;
 
     if (isRecording) {
-      try { rec.stop(); } catch (_) {}
+      try { recognitionRef.current?.stop(); } catch (_) {}
+      try {
+        if (mediaRecorderRef.current?.state === 'recording') {
+          mediaRecorderRef.current.stop();
+        }
+      } catch (_) {}
+      return;
+    }
+
+    if (preferServerTranscriptionRef.current) {
+      startMediaRecording();
+      return;
+    }
+
+    const rec = recognitionRef.current;
+    if (!rec) {
+      startMediaRecording();
       return;
     }
 
@@ -471,6 +584,7 @@ const Chatbot = () => {
         }
       } else {
         console.warn('mic start error:', err);
+        startMediaRecording();
       }
     }
   };
@@ -480,6 +594,7 @@ const Chatbot = () => {
     const msg = inputValue.trim();
     if (!msg || isLoading) return;
     if (isRecording) recognitionRef.current?.stop();
+    if (isRecording && mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
     setInputValue('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
     addMsg({ role: 'user', content: msg });

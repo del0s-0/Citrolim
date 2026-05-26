@@ -53,37 +53,8 @@ function buildLocalRagAnswer(message: string, context: string): string {
   ].join("\n");
 }
 
-export const POST: APIRoute = async ({ request }) => {
-  try {
-    const { message } = await request.json();
-
-    if (!message || typeof message !== "string") {
-      return new Response(
-        JSON.stringify({ error: "El mensaje es obligatorio." }),
-        { status: 400 },
-      );
-    }
-
-    const apiKey = import.meta.env.GEMINI_API_KEY;
-    const model = import.meta.env.GEMINI_MODEL || "gemini-2.5-flash";
-
-    const context = await searchVectorBase(message);
-
-    if (!apiKey) {
-      return new Response(
-        JSON.stringify({
-          answer: buildLocalRagAnswer(message, context),
-          mode: "local-rag",
-        }),
-        { status: 200 },
-      );
-    }
-
-    const ai = new GoogleGenAI({
-      apiKey,
-    });
-
-    const prompt = `
+function buildAssistantPrompt(message: string, context: string): string {
+  return `
 IDENTIDAD DEL ASISTENTE
 Eres el asistente oficial de Citrolim. Tu labor es informar de forma clara,
 amable y profesional quien es Citrolim, que hace la empresa, sus productos,
@@ -145,12 +116,97 @@ ESTILO DE RESPUESTA
   corresponde a un dato simulado del prototipo. No presentes datos simulados
   como datos reales de Citrolim.
 `;
+}
+
+async function generateWithOpenAI(prompt: string, apiKey: string, model: string): Promise<string> {
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      input: prompt,
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data?.error?.message || "Error al consultar OpenAI.");
+  }
+
+  const outputText =
+    data.output_text ||
+    data.output
+      ?.flatMap((item: any) => item.content || [])
+      ?.filter((item: any) => item.type === "output_text")
+      ?.map((item: any) => item.text)
+      ?.join("\n")
+      ?.trim();
+
+  if (!outputText) {
+    throw new Error("OpenAI devolvió una respuesta vacía.");
+  }
+
+  return outputText;
+}
+
+export const POST: APIRoute = async ({ request }) => {
+  try {
+    const { message } = await request.json();
+
+    if (!message || typeof message !== "string") {
+      return new Response(
+        JSON.stringify({ error: "El mensaje es obligatorio." }),
+        { status: 400 },
+      );
+    }
+
+    const openaiApiKey = import.meta.env.OPENAI_API_KEY;
+    const openaiModel = import.meta.env.OPENAI_MODEL || "gpt-5.3-chat-latest";
+    const geminiApiKey = import.meta.env.GEMINI_API_KEY;
+    const geminiModel = import.meta.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+    const context = await searchVectorBase(message);
+    const prompt = buildAssistantPrompt(message, context);
+
+    if (openaiApiKey) {
+      try {
+        const answer = await generateWithOpenAI(prompt, openaiApiKey, openaiModel);
+
+        return new Response(
+          JSON.stringify({
+            answer,
+            mode: "openai-rag",
+          }),
+          { status: 200 },
+        );
+      } catch (error) {
+        console.error("OpenAI unavailable, trying Gemini/local fallback:", error);
+      }
+    }
+
+    if (!geminiApiKey) {
+      return new Response(
+        JSON.stringify({
+          answer: buildLocalRagAnswer(message, context),
+          mode: "local-rag",
+        }),
+        { status: 200 },
+      );
+    }
+
+    const ai = new GoogleGenAI({
+      apiKey: geminiApiKey,
+    });
 
     let result;
 
     try {
       result = await ai.models.generateContent({
-        model,
+        model: geminiModel,
         contents: prompt,
       });
     } catch (error) {
@@ -177,7 +233,7 @@ ESTILO DE RESPUESTA
 
     return new Response(
       JSON.stringify({
-        error: "Error interno al consultar Gemini.",
+        error: "Error interno al consultar el asistente.",
       }),
       { status: 500 },
     );
