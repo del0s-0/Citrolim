@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Leaf, Droplet, ShieldCheck, MapPin, Phone, Mail, ChevronRight, Menu, X, Sun, Sparkles, Send, X as CloseIcon, Mic, Maximize2, Minimize2, MessageSquare } from 'lucide-react';
+import { Leaf, Droplet, ShieldCheck, MapPin, Phone, Mail, ChevronRight, Menu, X, Sun, Sparkles, Send, X as CloseIcon, Mic, Maximize2, Minimize2, MessageSquare, LayoutDashboard } from 'lucide-react';
 import { marked } from 'marked';
 import Chart from 'chart.js/auto';
 import Dashboard from './Dashboard';
@@ -539,6 +539,16 @@ const Chatbot = () => {
     <>
       {/* Estilos CSS inyectados */}
       <style dangerouslySetInnerHTML={{ __html: CHATBOT_CSS }} />
+
+      {/* Acceso al dashboard completo */}
+      <a
+        href="/dashboard"
+        className="fixed top-4 right-4 md:top-6 md:right-6 z-[9998] flex items-center gap-2 rounded-full border-2 border-[#1b4332] bg-white px-4 py-3 text-sm font-semibold text-[#1b4332] shadow-2xl transition-transform duration-300 hover:scale-105"
+        aria-label="Abrir el dashboard completo"
+      >
+        <LayoutDashboard className="h-5 w-5" />
+        <span className="hidden sm:inline">Dashboard</span>
+      </a>
 
       {/* Botón flotante */}
       <div className={`fixed bottom-6 right-6 z-[9998] transition-all duration-300 origin-bottom-right
