@@ -984,7 +984,7 @@ export default function App() {
         <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white/90 backdrop-blur-md shadow-sm py-3' : 'bg-transparent py-5'}`}>
           <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
             <div className="flex items-center gap-2">
-              <Sun className="h-8 w-8 text-[#eab308]" />
+              <img src="/citro.jpeg" alt="Citrolim Logo" className="h-10 w-10 object-cover rounded-full border-2 border-white/60 shadow-sm" />
               <span className="text-2xl font-bold tracking-tighter text-[#1b4332]">CITROLIM</span>
             </div>
             
@@ -1033,7 +1033,6 @@ export default function App() {
               <h1 className="text-5xl md:text-7xl font-extrabold leading-tight mb-6 text-[#14532d]">
                 La esencia de <br/>
                 <span className="text-[#40916c]">Tierra Caliente</span> <br/>
-                en cada gota.
               </h1>
               <p className="text-lg md:text-xl text-[#2f3e46] mb-8 max-w-lg">
                 Cultivamos y procesamos los mejores cítricos de Michoacán para el mundo. Calidad, trazabilidad y frescura desde la huerta hasta tu industria.
@@ -1173,7 +1172,7 @@ export default function App() {
 
             <div className="grid md:grid-cols-3 gap-8">
               {[
-                { img: "../public/persa.jpg", title: "Cítricos en Fresco", desc: "Limón Persa y Mexicano con calidad de exportación." },
+                { img: "../public/cascara.webp", title: "Cascaras", desc: "Cascara de limón deshidratada." },
                 { img: "../public/aceite.webp", title: "Aceites Esenciales", desc: "Extracción pura, ideal para la industria cosmética y de fragancias." },
                 { img: "../public/limon.webp", title: "Jugos Concentrados", desc: "Base perfecta para bebidas, procesado bajo estrictos estándares." }
               ].map((prod, i) => (
@@ -1196,7 +1195,7 @@ export default function App() {
             <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-3 gap-12 mb-16">
               <div>
                 <div className="flex items-center gap-2 mb-6">
-                   <Sun className="h-8 w-8 text-[#eab308]" />
+                   <img src="/citro.jpeg" alt="Citrolim Logo" className="h-10 w-10 object-cover rounded-full border border-white/50" />
                    <span className="text-2xl font-bold tracking-tighter">CITROLIM</span>
                 </div>
                 <p className="text-[#b7e4c7] mb-6">Ecosistema Inteligente para el Desarrollo Productivo y Social de las Regiones.</p>

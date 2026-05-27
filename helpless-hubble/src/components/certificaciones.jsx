@@ -95,7 +95,7 @@ export default function Certificaciones() {
       <nav className={`fixed w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-white/90 backdrop-blur-md shadow-sm py-3' : 'bg-transparent py-5'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
           <a href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <Sun className="h-8 w-8 text-[#eab308]" />
+            <img src="/citro.jpeg" alt="Citrolim Logo" className="h-10 w-10 object-cover rounded-full border-2 border-white/60 shadow-sm" />
             <span className="text-2xl font-bold tracking-tighter text-[#1b4332]">CITROLIM</span>
           </a>
           
@@ -196,7 +196,7 @@ export default function Certificaciones() {
       <footer className="bg-[#1b4332] text-white py-10 mt-auto">
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-2">
-            <Sun className="h-6 w-6 text-[#eab308]" />
+            <img src="/citro.jpeg" alt="Citrolim Logo" className="h-8 w-8 object-cover rounded-full border border-white/50" />
             <span className="text-xl font-bold tracking-tighter">CITROLIM</span>
           </div>
           <p className="text-[#95d5b2] text-sm">
