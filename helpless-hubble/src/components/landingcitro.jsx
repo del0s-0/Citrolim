@@ -655,16 +655,6 @@ const Chatbot = () => {
       {/* Estilos CSS inyectados */}
       <style dangerouslySetInnerHTML={{ __html: CHATBOT_CSS }} />
 
-      {/* Acceso al dashboard completo */}
-      <a
-        href="/dashboard"
-        className="fixed top-4 right-4 md:top-6 md:right-6 z-[9998] flex items-center gap-2 rounded-full border-2 border-[#1b4332] bg-white px-4 py-3 text-sm font-semibold text-[#1b4332] shadow-2xl transition-transform duration-300 hover:scale-105"
-        aria-label="Abrir el dashboard completo"
-      >
-        <LayoutDashboard className="h-5 w-5" />
-        <span className="hidden sm:inline">Dashboard</span>
-      </a>
-
       {/* Botón flotante */}
       <div className={`fixed bottom-6 right-6 z-[9998] transition-all duration-300 origin-bottom-right
                        ${isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'}`}>
@@ -1002,16 +992,25 @@ export default function App() {
             <div className="hidden md:flex items-center gap-8 font-medium">
               <a href="#origen" className="hover:text-[#40916c] transition-colors">Nuestro Origen</a>
               <a href="#productos" className="hover:text-[#40916c] transition-colors">Productos</a>
+              <a href="/certificaciones" className="hover:text-[#40916c] transition-colors">Certificaciones</a>
               <a href="#circulo-verde" className="flex items-center gap-1 text-[#2d6a4f] bg-[#d8f3dc] px-4 py-2 rounded-full hover:bg-[#b7e4c7] transition-colors">
                 <ShieldCheck className="h-4 w-4" /> Círculo Verde
               </a>
               <a href="#contacto" className="hover:text-[#40916c] transition-colors">Contacto</a>
+              <a href="/dashboard" className="flex items-center gap-1 hover:text-[#40916c] transition-colors" aria-label="Abrir el dashboard">
+                <LayoutDashboard className="h-4 w-4" /> Dashboard
+              </a>
             </div>
 
-            {/* Mobile Menu Toggle */}
-            <button className="md:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-            </button>
+            {/* Mobile Menu Toggle and Dashboard Button */}
+            <div className="flex md:hidden items-center gap-4">
+              <a href="/dashboard" className="hover:text-[#40916c] transition-colors" aria-label="Abrir el dashboard">
+                <LayoutDashboard className="h-6 w-6" />
+              </a>
+              <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+                {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+              </button>
+            </div>
           </div>
 
           {/* Mobile Menu */}
@@ -1019,7 +1018,10 @@ export default function App() {
             <div className="md:hidden absolute top-full left-0 w-full bg-white shadow-lg py-4 flex flex-col items-center gap-4">
                <a href="#origen" onClick={() => setMobileMenuOpen(false)}>Nuestro Origen</a>
                <a href="#productos" onClick={() => setMobileMenuOpen(false)}>Productos</a>
+               <a href="/certificaciones" onClick={() => setMobileMenuOpen(false)}>Certificaciones</a>
                <a href="#circulo-verde" onClick={() => setMobileMenuOpen(false)} className="text-[#2d6a4f] font-bold">Círculo Verde</a>
+               <a href="#contacto" onClick={() => setMobileMenuOpen(false)}>Contacto</a>
+               <a href="/dashboard" onClick={() => setMobileMenuOpen(false)}>Dashboard</a>
             </div>
           )}
         </nav>
