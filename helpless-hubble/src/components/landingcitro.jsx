@@ -925,7 +925,7 @@ export default function App() {
             <div className="relative h-[400px] hidden md:block">
               {/* Floating Elements mimicking Ricola's organic feel */}
               <img 
-                src="https://images.unsplash.com/photo-1590502593747-4229879f7625?auto=format&fit=crop&q=80&w=600" 
+                src="../public/citro.jpeg"
                 alt="Limón en rama" 
                 className="absolute top-0 right-0 w-80 h-80 object-cover rounded-full border-8 border-white shadow-2xl animate-float z-20"
               />
@@ -988,7 +988,7 @@ export default function App() {
             <FadeInSection>
               <div className="relative">
                 <img 
-                  src="https://images.unsplash.com/photo-1557002666-616198f1f50a?auto=format&fit=crop&q=80&w=800" 
+                  src="../public/trator.jpg" 
                   alt="Agricultor en Tierra Caliente" 
                   className="rounded-[3rem] shadow-2xl relative z-10"
                 />
@@ -1050,9 +1050,9 @@ export default function App() {
 
             <div className="grid md:grid-cols-3 gap-8">
               {[
-                { img: "https://images.unsplash.com/photo-1550828520-4cb496926fc9?auto=format&fit=crop&q=80&w=600", title: "Cítricos en Fresco", desc: "Limón Persa y Mexicano con calidad de exportación." },
-                { img: "https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&q=80&w=600", title: "Aceites Esenciales", desc: "Extracción pura, ideal para la industria cosmética y de fragancias." },
-                { img: "https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&q=80&w=600", title: "Jugos Concentrados", desc: "Base perfecta para bebidas, procesado bajo estrictos estándares." }
+                { img: "../public/persa.jpg", title: "Cítricos en Fresco", desc: "Limón Persa y Mexicano con calidad de exportación." },
+                { img: "../public/aceite.webp", title: "Aceites Esenciales", desc: "Extracción pura, ideal para la industria cosmética y de fragancias." },
+                { img: "../public/limon.webp", title: "Jugos Concentrados", desc: "Base perfecta para bebidas, procesado bajo estrictos estándares." }
               ].map((prod, i) => (
                 <FadeInSection key={i} delay={`delay-${i * 100}`}>
                   <div className="group cursor-pointer">
