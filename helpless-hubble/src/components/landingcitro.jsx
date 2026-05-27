@@ -786,7 +786,7 @@ const Chatbot = () => {
               {/* Typing indicator */}
               {isLoading && (
                 <div className="flex items-end gap-2" style={{ maxWidth:'84%' }}>
-                  <div className="w-7 h-7 rounded-full cbot-avatar flex items-center justify-center text-sm shrink-0 select-none">🍋</div>
+
                   <div className="cbot-bubble-bot rounded-2xl rounded-bl-sm px-4 py-3 shadow-md flex items-center gap-1.5">
                     {[0,150,300].map(d => (
                       <span key={d} className="w-2 h-2 rounded-full animate-bounce"
