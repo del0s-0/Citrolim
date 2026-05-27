@@ -701,7 +701,7 @@ const Chatbot = () => {
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="font-bold text-sm leading-tight truncate" style={{ color:'var(--text-title)' }}>
-              Asistente IA Citrolim
+              Citro-Bot🤖
             </h3>
             <p className="text-xs" style={{ color:'var(--text-status)' }}>{statusText}</p>
           </div>
