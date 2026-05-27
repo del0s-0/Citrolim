@@ -342,7 +342,7 @@ const Chatbot = () => {
         recorder.requestData?.();
 
         try {
-          const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+          const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });p
           if (blob.size === 0) {
             addMsg({ role: 'error', content: 'No se capturó audio. Mantén presionado/graba unos segundos y vuelve a intentarlo.' });
             setStatusText('En línea');
