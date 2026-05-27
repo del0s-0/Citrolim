@@ -17,7 +17,8 @@ import {
   Globe, 
   Plus, 
   Sparkles,
-  AlertCircle
+  AlertCircle,
+  ShieldCheck
 } from 'lucide-react';
 import { 
   chemicalSafetyRules, 
@@ -49,6 +50,92 @@ const inventoryVisuals = {
 
 const resolveImageSrc = (imageAsset) => imageAsset?.src ?? imageAsset?.default ?? imageAsset;
 
+const shipmentCertificationCatalog = [
+  {
+    id: 'fssc',
+    title: 'FSSC 22000 v6',
+    subtitle: 'Sistema de inocuidad alimentaria',
+    statusLabel: 'Vigente',
+    tone: 'emerald',
+  },
+  {
+    id: 'fda',
+    title: 'FDA Registered',
+    subtitle: 'Registro para mercado USA',
+    statusLabel: 'Verificado',
+    tone: 'emerald',
+  },
+  {
+    id: 'haccp',
+    title: 'HACCP',
+    subtitle: 'Puntos críticos de control',
+    statusLabel: 'Controlado',
+    tone: 'emerald',
+  },
+  {
+    id: 'gfsi',
+    title: 'GFSI',
+    subtitle: 'Marco internacional de seguridad',
+    statusLabel: 'Auditable',
+    tone: 'emerald',
+  },
+];
+
+const buildShipmentQualitySummary = (shipment, product, batch) => {
+  const chemicalLabels = batch?.chemicalLabels ?? [];
+  const criticalChemicals = chemicalLabels.filter((chem) => chem === 'Clorpirifos');
+  const cautionChemicals = chemicalLabels.filter((chem) => chem === 'Glifosato' || chem === 'Imidacloprid');
+
+  const sanitaryStatus = shipment.status === 'rejected'
+    ? {
+        label: 'Retenido por sanidad',
+        tone: 'red',
+        description: 'El envío no supera la revisión sanitaria y requiere corrección documental o de residuos.',
+      }
+    : shipment.status === 'warning_check'
+      ? {
+          label: 'Revisión preventiva',
+          tone: 'amber',
+          description: 'El lote tiene señales de alerta y debe ir con soporte de análisis y trazabilidad extendida.',
+        }
+      : {
+          label: 'Sanidad aprobada',
+          tone: 'emerald',
+          description: 'El lote se encuentra apto para exportación con control sanitario y documental completo.',
+        };
+
+  const sanitaryChecks = [
+    {
+      label: 'Lote inspeccionado',
+      value: batch ? `Sí, ${batch.id}` : 'Pendiente',
+      tone: batch ? 'emerald' : 'amber',
+    },
+    {
+      label: 'Residuos detectados',
+      value: chemicalLabels.length > 0 ? chemicalLabels.join(', ') : 'No detectados',
+      tone: criticalChemicals.length > 0 ? 'red' : cautionChemicals.length > 0 ? 'amber' : 'emerald',
+    },
+    {
+      label: 'Compatibilidad destino',
+      value: batch ? (shipment.status === 'rejected' ? 'No compatible' : 'Compatible') : 'Sin validar',
+      tone: shipment.status === 'rejected' ? 'red' : 'emerald',
+    },
+  ];
+
+  const shipmentCertifications = shipmentCertificationCatalog.map((cert) => ({
+    ...cert,
+    detail: cert.id === 'fda' && shipment.destination.includes('Estados Unidos')
+      ? 'Prioridad para exportación a EE. UU.'
+      : cert.id === 'fssc'
+        ? 'Documento base del proceso productivo.'
+        : cert.id === 'haccp'
+          ? 'Control preventivo de inocuidad asociado al lote.'
+          : 'Respaldo internacional del sistema de gestión.',
+  }));
+
+  return { sanitaryStatus, sanitaryChecks, shipmentCertifications };
+};
+
 export default function Dashboard({ onBack = undefined } = {}) {
   const handleBack = onBack ?? (() => window.history.back());
   // --- States ---
@@ -56,6 +143,7 @@ export default function Dashboard({ onBack = undefined } = {}) {
   const [products, setProducts] = useState(inicialProducts);
   const [parcels, setParcels] = useState(inicialParcels);
   const [shipments, setShipments] = useState(inicialShipments);
+  const [selectedShipmentId, setSelectedShipmentId] = useState(null);
   
   // Stock selection state
   const [selectedProductId, setSelectedProductId] = useState(null);
@@ -527,6 +615,10 @@ export default function Dashboard({ onBack = undefined } = {}) {
 
   const activeParcelsCount = parcels.length;
   const pendingShipmentsCount = shipments.filter(s => s.status === 'warning_check').length;
+  const selectedShipment = shipments.find((shipment) => shipment.id === selectedShipmentId) ?? null;
+  const selectedShipmentProduct = selectedShipment ? products.find((product) => product.name === selectedShipment.product) : null;
+  const selectedShipmentBatch = selectedShipmentProduct?.batches.find((batch) => batch.id === selectedShipment?.batchId) ?? null;
+  const shipmentQuality = selectedShipment ? buildShipmentQualitySummary(selectedShipment, selectedShipmentProduct, selectedShipmentBatch) : null;
 
   // --- Interactive alerts for Chemical Form ---
   const getChemicalWarning = (chemId) => {
@@ -1196,171 +1288,293 @@ export default function Dashboard({ onBack = undefined } = {}) {
 
           {/* ================= ENVÍOS TAB ================= */}
           {activeTab === 'envios' && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              
-              {/* Shipments Log */}
-              <div className="lg:col-span-2 space-y-6">
-                <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider mb-2">Bitácora de Envíos Realizados</h3>
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 font-bold text-slate-500 uppercase">
-                          <th className="p-4 pl-6">ID Envío</th>
-                          <th className="p-4">Producto</th>
-                          <th className="p-4">Lote Utilizado</th>
-                          <th className="p-4">Cantidad</th>
-                          <th className="p-4">País Destino</th>
-                          <th className="p-4">Fecha</th>
-                          <th className="p-4 pr-6">Estatus</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-slate-700">
-                        {shipments.map(s => (
-                          <tr key={s.id} className="hover:bg-slate-50/50">
-                            <td className="p-4 pl-6 font-bold text-[#1b4332]">{s.id}</td>
-                            <td className="p-4 font-bold">{s.product}</td>
-                            <td className="p-4 font-mono">{s.batchId}</td>
-                            <td className="p-4 font-bold">{s.quantity.toLocaleString()}</td>
-                            <td className="p-4 flex items-center gap-1.5 mt-2">
-                              <Globe className="h-3.5 w-3.5 text-slate-400" />
-                              <span>{s.destination}</span>
-                            </td>
-                            <td className="p-4 text-slate-500">{s.date}</td>
-                            <td className="p-4 pr-6">
-                              {s.status === 'delivered' && (
-                                <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-100 font-bold px-2 py-0.5 rounded-full">
-                                  Entregado
-                                </span>
-                              )}
-                              {s.status === 'warning_check' && (
-                                <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-100 font-bold px-2 py-0.5 rounded-full">
-                                  En Tránsito / Alerta
-                                </span>
-                              )}
-                              {s.status === 'rejected' && (
-                                <span className="text-[10px] bg-red-50 text-red-700 border border-red-100 font-bold px-2 py-0.5 rounded-full">
-                                  Rechazado Aduana (LMR)
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              {/* Add Shipment Form */}
-              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-                <div>
-                  <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-1.5">
-                    <Plus className="h-4.5 w-4.5 text-[#2d6a4f]" /> Registrar Nuevo Envío
-                  </h3>
-                  
-                  <form onSubmit={handleRegisterShipment} className="space-y-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-500 mb-1.5">Seleccionar Lote de Origen</label>
-                      <select
-                        value={newShipment.batchId}
-                        onChange={(e) => setNewShipment({ ...newShipment, batchId: e.target.value })}
-                        required
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
-                      >
-                        <option value="">-- Selecciona lote en stock --</option>
-                        {products.map(p => 
-                          p.batches.map(b => (
-                            <option key={b.id} value={b.id}>
-                              {b.id} ({p.name} - Disp: {b.weight} {p.unit} - {b.status.toUpperCase()})
-                            </option>
-                          ))
-                        )}
-                      </select>
+            <div className="space-y-8">
+              {selectedShipment ? (
+                <div className="flex justify-center">
+                  <div className="w-full max-w-5xl bg-white rounded-[2rem] border border-slate-200 shadow-[0_20px_60px_rgba(15,23,42,0.12)] overflow-hidden">
+                    <div className="bg-gradient-to-r from-[#1b4332] via-[#2d6a4f] to-[#40916c] px-8 py-6 text-white">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="text-xs uppercase tracking-[0.35em] text-[#d8f3dc]">Detalle del envío</p>
+                          <h3 className="mt-2 text-3xl font-black leading-tight">{selectedShipment.id}</h3>
+                          <p className="mt-2 text-sm text-[#e9f5ef]">{selectedShipment.product} · {selectedShipment.batchId} · {selectedShipment.destination}</p>
+                        </div>
+                        <button
+                          onClick={() => setSelectedShipmentId(null)}
+                          className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20 transition-colors"
+                        >
+                          Volver a la lista
+                        </button>
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-500 mb-1.5">País de Destino</label>
-                      <select
-                        value={newShipment.destination}
-                        onChange={(e) => setNewShipment({ ...newShipment, destination: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
-                      >
-                        <option value="España (UE)">España (UE) - Restricción LMR Alta</option>
-                        <option value="Alemania (UE)">Alemania (UE) - Restricción LMR Alta</option>
-                        <option value="Estados Unidos">Estados Unidos - Restricción LMR Media</option>
-                        <option value="Japón">Japón - Restricción Clorpirifos</option>
-                        <option value="Canadá">Canadá - Restricción Espirotetramat</option>
-                        <option value="México">México - Local</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-500 mb-1.5">Cantidad a Exportar</label>
-                      <input
-                        type="number"
-                        placeholder="Cantidad en kg/L"
-                        value={newShipment.quantity}
-                        onChange={(e) => setNewShipment({ ...newShipment, quantity: e.target.value })}
-                        required
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-500 mb-1.5">Fecha de Embarque</label>
-                      <input
-                        type="date"
-                        value={newShipment.date}
-                        onChange={(e) => setNewShipment({ ...newShipment, date: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
-                      />
-                    </div>
-
-                    {/* Dynamic warning box */}
-                    {shipmentWarning && (
-                      <div className={`p-4 rounded-xl border text-xs ${
-                        shipmentWarning.level === 'danger' 
-                          ? 'bg-red-50 border-red-200 text-red-800' 
-                          : shipmentWarning.level === 'warning' 
-                            ? 'bg-amber-50 border-amber-200 text-amber-800'
-                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      }`}>
-                        <div className="flex gap-2">
-                          {shipmentWarning.level === 'danger' ? (
-                            <AlertCircle className="h-5 w-5 shrink-0" />
-                          ) : shipmentWarning.level === 'warning' ? (
-                            <AlertTriangle className="h-5 w-5 shrink-0" />
-                          ) : (
-                            <CheckCircle2 className="h-5 w-5 shrink-0" />
-                          )}
-                          <div>
-                            <span className="font-bold block mb-1">Resultado de Validación LMR:</span>
-                            <span>{shipmentWarning.message}</span>
-                            {shipmentWarning.details.length > 0 && (
-                              <ul className="list-disc pl-4 mt-2 space-y-1">
-                                {shipmentWarning.details.map((d, i) => (
-                                  <li key={i} className="text-[10px]">
-                                    <span className="font-bold">{d.name}</span>: {d.explanation}
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
+                    <div className="p-8 space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        {[
+                          { label: 'Cantidad', value: `${selectedShipment.quantity.toLocaleString()} ${selectedShipmentProduct?.unit ?? 'kg'}` },
+                          { label: 'Fecha', value: selectedShipment.date },
+                          { label: 'Destino', value: selectedShipment.destination },
+                          { label: 'Estatus', value: selectedShipment.status === 'delivered' ? 'Entregado' : selectedShipment.status === 'warning_check' ? 'En revisión' : 'Rechazado' },
+                        ].map((item) => (
+                          <div key={item.label} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+                            <p className="text-[11px] uppercase tracking-widest text-slate-400">{item.label}</p>
+                            <p className="mt-2 text-sm font-bold text-slate-800">{item.value}</p>
                           </div>
+                        ))}
+                      </div>
+
+                      <div className={`rounded-2xl border px-5 py-4 ${shipmentQuality?.sanitaryStatus.tone === 'red' ? 'border-red-200 bg-red-50 text-red-800' : shipmentQuality?.sanitaryStatus.tone === 'amber' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
+                        <p className="text-xs font-bold uppercase tracking-wider">Estado sanitario</p>
+                        <p className="mt-2 text-lg font-black">{shipmentQuality?.sanitaryStatus.label}</p>
+                        <p className="mt-1 text-sm">{shipmentQuality?.sanitaryStatus.description}</p>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                          <div className="flex items-center justify-between gap-3 mb-4">
+                            <div>
+                              <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Certificaciones</p>
+                              <h4 className="mt-1 text-lg font-black text-slate-800">Soporte documental del envío</h4>
+                            </div>
+                            <ShieldCheck className="h-6 w-6 text-[#2d6a4f]" />
+                          </div>
+                          <div className="space-y-3">
+                            {shipmentQuality?.shipmentCertifications.map((cert) => (
+                              <div key={cert.id} className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 flex items-center justify-between gap-3">
+                                <div>
+                                  <p className="font-bold text-slate-800">{cert.title}</p>
+                                  <p className="text-xs text-slate-500 mt-0.5">{cert.subtitle}</p>
+                                  <p className="text-[11px] text-slate-400 mt-1">{cert.detail}</p>
+                                </div>
+                                <span className="shrink-0 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700">
+                                  {cert.statusLabel}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+
+                        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                          <div className="flex items-center justify-between gap-3 mb-4">
+                            <div>
+                              <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Sanidad</p>
+                              <h4 className="mt-1 text-lg font-black text-slate-800">Revisión fitosanitaria y LMR</h4>
+                            </div>
+                            <AlertTriangle className={`h-6 w-6 ${selectedShipment.status === 'rejected' ? 'text-red-500' : selectedShipment.status === 'warning_check' ? 'text-amber-500' : 'text-emerald-600'}`} />
+                          </div>
+
+                          <div className="space-y-3">
+                            {shipmentQuality?.sanitaryChecks.map((check) => (
+                              <div key={check.label} className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
+                                <div className="flex items-center justify-between gap-3">
+                                  <p className="text-sm font-bold text-slate-800">{check.label}</p>
+                                  <span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${check.tone === 'red' ? 'bg-red-100 text-red-700' : check.tone === 'amber' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                                    {check.tone === 'red' ? 'Crítico' : check.tone === 'amber' ? 'Atención' : 'OK'}
+                                  </span>
+                                </div>
+                                <p className="mt-2 text-xs text-slate-500">{check.value}</p>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="mt-5 rounded-2xl border border-slate-100 bg-[#f8fafc] px-4 py-4">
+                            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Lote vinculado</p>
+                            <p className="mt-2 text-sm font-bold text-slate-800">{selectedShipmentBatch ? selectedShipmentBatch.id : selectedShipment.batchId}</p>
+                            <p className="mt-1 text-xs text-slate-500">{selectedShipmentBatch?.notes ?? 'No se encontró el lote en stock, pero el envío sigue trazado por ID.'}</p>
+                          </div>
+                        </section>
+                      </div>
+
+                      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6">
+                        <div className="flex flex-wrap items-center gap-3 justify-between">
+                          <div>
+                            <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Trazabilidad</p>
+                            <h4 className="mt-1 text-lg font-black text-slate-800">Ruta del envío</h4>
+                          </div>
+                          <button
+                            onClick={() => setActiveTab('stock')}
+                            className="rounded-full bg-white px-4 py-2 text-xs font-bold text-[#1b4332] border border-slate-200 hover:border-[#2d6a4f] transition-colors"
+                          >
+                            Abrir stock del lote
+                          </button>
+                        </div>
+                        <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-600">
+                          <span className="rounded-full bg-white px-3 py-1.5 border border-slate-200">Origen: {selectedShipment.product}</span>
+                          <span className="rounded-full bg-white px-3 py-1.5 border border-slate-200">Lote: {selectedShipment.batchId}</span>
+                          <span className="rounded-full bg-white px-3 py-1.5 border border-slate-200">Destino: {selectedShipment.destination}</span>
+                          <span className="rounded-full bg-white px-3 py-1.5 border border-slate-200">Fecha: {selectedShipment.date}</span>
                         </div>
                       </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      className="w-full bg-[#1b4332] hover:bg-[#2d6a4f] text-white font-bold py-2.5 rounded-xl text-xs transition-colors"
-                    >
-                      Autorizar y Enviar
-                    </button>
-                  </form>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                  <div className="lg:col-span-2 space-y-6">
+                    <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wider mb-2">Bitácora de Envíos Realizados</h3>
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-200 font-bold text-slate-500 uppercase">
+                              <th className="p-4 pl-6">ID Envío</th>
+                              <th className="p-4">Producto</th>
+                              <th className="p-4">Lote Utilizado</th>
+                              <th className="p-4">Cantidad</th>
+                              <th className="p-4">País Destino</th>
+                              <th className="p-4">Fecha</th>
+                              <th className="p-4 pr-6">Estatus</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-slate-700">
+                            {shipments.map((shipment) => (
+                              <tr
+                                key={shipment.id}
+                                onClick={() => setSelectedShipmentId(shipment.id)}
+                                className="cursor-pointer hover:bg-[#f8fafc] transition-colors"
+                              >
+                                <td className="p-4 pl-6 font-bold text-[#1b4332]">{shipment.id}</td>
+                                <td className="p-4 font-bold">{shipment.product}</td>
+                                <td className="p-4 font-mono">{shipment.batchId}</td>
+                                <td className="p-4 font-bold">{shipment.quantity.toLocaleString()}</td>
+                                <td className="p-4 flex items-center gap-1.5 mt-2">
+                                  <Globe className="h-3.5 w-3.5 text-slate-400" />
+                                  <span>{shipment.destination}</span>
+                                </td>
+                                <td className="p-4 text-slate-500">{shipment.date}</td>
+                                <td className="p-4 pr-6">
+                                  {shipment.status === 'delivered' && (
+                                    <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-100 font-bold px-2 py-0.5 rounded-full">
+                                      Entregado
+                                    </span>
+                                  )}
+                                  {shipment.status === 'warning_check' && (
+                                    <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-100 font-bold px-2 py-0.5 rounded-full">
+                                      En Tránsito / Alerta
+                                    </span>
+                                  )}
+                                  {shipment.status === 'rejected' && (
+                                    <span className="text-[10px] bg-red-50 text-red-700 border border-red-100 font-bold px-2 py-0.5 rounded-full">
+                                      Rechazado Aduana (LMR)
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
 
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                      <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-1.5">
+                        <Plus className="h-4.5 w-4.5 text-[#2d6a4f]" /> Registrar Nuevo Envío
+                      </h3>
+                      
+                      <form onSubmit={handleRegisterShipment} className="space-y-4">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-500 mb-1.5">Seleccionar Lote de Origen</label>
+                          <select
+                            value={newShipment.batchId}
+                            onChange={(e) => setNewShipment({ ...newShipment, batchId: e.target.value })}
+                            required
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
+                          >
+                            <option value="">-- Selecciona lote en stock --</option>
+                            {products.map(p => 
+                              p.batches.map(b => (
+                                <option key={b.id} value={b.id}>
+                                  {b.id} ({p.name} - Disp: {b.weight} {p.unit} - {b.status.toUpperCase()})
+                                </option>
+                              ))
+                            )}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-500 mb-1.5">País de Destino</label>
+                          <select
+                            value={newShipment.destination}
+                            onChange={(e) => setNewShipment({ ...newShipment, destination: e.target.value })}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
+                          >
+                            <option value="España (UE)">España (UE) - Restricción LMR Alta</option>
+                            <option value="Alemania (UE)">Alemania (UE) - Restricción LMR Alta</option>
+                            <option value="Estados Unidos">Estados Unidos - Restricción LMR Media</option>
+                            <option value="Japón">Japón - Restricción Clorpirifos</option>
+                            <option value="Canadá">Canadá - Restricción Espirotetramat</option>
+                            <option value="México">México - Local</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-500 mb-1.5">Cantidad a Exportar</label>
+                          <input
+                            type="number"
+                            placeholder="Cantidad en kg/L"
+                            value={newShipment.quantity}
+                            onChange={(e) => setNewShipment({ ...newShipment, quantity: e.target.value })}
+                            required
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-500 mb-1.5">Fecha de Embarque</label>
+                          <input
+                            type="date"
+                            value={newShipment.date}
+                            onChange={(e) => setNewShipment({ ...newShipment, date: e.target.value })}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
+                          />
+                        </div>
+
+                        {shipmentWarning && (
+                          <div className={`p-4 rounded-xl border text-xs ${
+                            shipmentWarning.level === 'danger' 
+                              ? 'bg-red-50 border-red-200 text-red-800' 
+                              : shipmentWarning.level === 'warning' 
+                                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          }`}>
+                            <div className="flex gap-2">
+                              {shipmentWarning.level === 'danger' ? (
+                                <AlertCircle className="h-5 w-5 shrink-0" />
+                              ) : shipmentWarning.level === 'warning' ? (
+                                <AlertTriangle className="h-5 w-5 shrink-0" />
+                              ) : (
+                                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                              )}
+                              <div>
+                                <span className="font-bold block mb-1">Resultado de Validación LMR:</span>
+                                <span>{shipmentWarning.message}</span>
+                                {shipmentWarning.details.length > 0 && (
+                                  <ul className="list-disc pl-4 mt-2 space-y-1">
+                                    {shipmentWarning.details.map((d, i) => (
+                                      <li key={i} className="text-[10px]">
+                                        <span className="font-bold">{d.name}</span>: {d.explanation}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          className="w-full bg-[#1b4332] hover:bg-[#2d6a4f] text-white font-bold py-2.5 rounded-xl text-xs transition-colors"
+                        >
+                          Autorizar y Enviar
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
