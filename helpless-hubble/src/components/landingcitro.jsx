@@ -755,7 +755,6 @@ const Chatbot = () => {
                 const ttsId = `cbot-tts-${i}`;
                 return (
                   <div key={i} className="flex items-end gap-2" style={{ maxWidth:'86%' }}>
-                    <div className="w-7 h-7 rounded-full cbot-avatar flex items-center justify-center text-sm shrink-0 select-none">🍋</div>
                     <div className="cbot-bubble-bot rounded-2xl rounded-bl-sm px-4 py-3 shadow-md min-w-0 overflow-hidden">
                       <div className="cbot-md text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: html }} />
                       <div className="cbot-footer flex items-center justify-between mt-2 pt-1.5">
@@ -872,20 +871,27 @@ const Chatbot = () => {
                 <p className="text-xs font-bold mb-3" style={{ color:'var(--text-title)' }}>🏅 Certificaciones internacionales</p>
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    ['🏆','FSSC 22000 v6',    'Food Safety System Cert.'],
-                    ['🇺🇸','FDA Registered',   'US Food & Drug Admin.'],
-                    ['🛡️','HACCP Certified',   'Hazard Analysis CCP'],
-                    ['🌐','Esquema GFSI',      'Reconocido vía FSSC 22000'],
-                    ['♻️','Sustainability L2', 'Compromiso ambiental'],
-                    ['📋','Código de Ética',   'POLDIR-037'],
-                  ].map(([ico, name, sub]) => (
-                    <div key={name} className="cbot-cert rounded-lg px-3 py-2 flex items-center gap-2">
+                    ['🏆','FSSC 22000 v6',    'Food Safety System Cert.', '/knowledge/resource/FSSC 22000 Certificate Citrolim.pdf'],
+                    ['🇺🇸','FDA Registered',   'US Food & Drug Admin.',    '/knowledge/resource/FDA Registration.pdf'],
+                    ['🛡️','HACCP Certified',   'Hazard Analysis CCP',      '/knowledge/resource/6. HACCP Summary Of CCP.pdf'],
+                    ['🌐','Esquema GFSI',      'Reconocido vía FSSC 22000','/knowledge/resource/4. GFSI Certificate FSSC 22000.pdf'],
+                    ['♻️','Sustainability L2', 'Compromiso ambiental',     '/knowledge/resource/Sustainability (Level 2).pdf'],
+                    ['📋','Código de Ética',   'POLDIR-037',               '/knowledge/resource/POLDIR-037 Code of Ethics & Conduct.pdf'],
+                  ].map(([ico, name, sub, href]) => (
+                    <a
+                      key={name}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="cbot-cert rounded-lg px-3 py-2 flex items-center gap-2 hover:opacity-80 transition-opacity"
+                      style={{ textDecoration:'none' }}
+                    >
                       <span className="text-lg">{ico}</span>
                       <div>
                         <p className="text-xs font-bold" style={{ color:'var(--text-title)' }}>{name}</p>
                         <p className="text-[10px]"       style={{ color:'var(--text-time)'  }}>{sub}</p>
                       </div>
-                    </div>
+                    </a>
                   ))}
                 </div>
               </div>
